@@ -1,15 +1,9 @@
-/**
- * COMPONENT: Tech Stack Section
- * Used in: Landing page (variant="landing") + About page (variant="about")
- */
-"use client";
+﻿"use client";
 
 import { useEffect, useRef } from "react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { techStack, techCategories, categoryOrder } from "@/lib/data/techstack";
-
-import { AnimatedBorder } from "@/components/ui/AnimatedBorder";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -18,29 +12,22 @@ interface TechStackProps {
   sectionNumber?: string;
 }
 
-export function TechStack({
-  variant = "landing",
-  sectionNumber = "05",
-}: TechStackProps) {
+export function TechStack({ variant = "landing", sectionNumber = "05" }: TechStackProps) {
   const sectionRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const ctx = gsap.context(() => {
       gsap.fromTo(
-        ".tech-category-block",
-        { opacity: 0, y: 24 },
+        ".tech-block",
+        { opacity: 0, y: 20 },
         {
           opacity: 1,
           y: 0,
-          duration: 0.6,
+          duration: 0.7,
           ease: "power3.out",
           stagger: 0.08,
-          scrollTrigger: {
-            trigger: sectionRef.current,
-            start: "top 82%",
-            once: true,
-          },
-        },
+          scrollTrigger: { trigger: sectionRef.current, start: "top 82%", once: true },
+        }
       );
     }, sectionRef);
     return () => ctx.revert();
@@ -48,67 +35,31 @@ export function TechStack({
 
   return (
     <section ref={sectionRef} className="section-padding">
-      <AnimatedBorder />
       <div className="container-grid">
-        {/* Header */}
-        <div className="flex items-end justify-between mb-6 md:mb-8">
-          <div className="flex items-baseline gap-4">
-            <span className="text-label text-text-tertiary">
-              {sectionNumber}
-            </span>
-            <h2
-              className="font-bold text-text-primary"
-              style={{
-                fontFamily: "var(--font-display)",
-                fontSize: "clamp(1.5rem, 3vw, 2.5rem)",
-                letterSpacing: "-0.03em",
-              }}
-            >
-              Technology
-            </h2>
+        <div className="flex items-end justify-between gap-4 mb-8 sm:mb-10 border-b border-[var(--border)] pb-6">
+          <div>
+            <p className="kicker mb-3">Stack</p>
+            <h2 className="display text-[clamp(2rem,4vw,3.2rem)] leading-[0.96]">Tools I build with</h2>
           </div>
+          <span className="text-label text-[var(--foreground-faint)] hidden sm:block">{sectionNumber}</span>
         </div>
 
-        {/* Categories */}
-        <div
-          className={
-            variant === "about"
-              ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-10"
-              : "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-6 md:gap-8"
-          }
-        >
+        <div className={variant === "about" ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-10" : "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-x-8 gap-y-10"}>
           {categoryOrder.map((cat) => {
             const items = techStack.filter((t) => t.category === cat);
-            if (items.length === 0) return null;
-
+            if (!items.length) return null;
             return (
-              <div key={cat} className="tech-category-block">
-                {/* Category label */}
-                <p
-                  className="text-label text-accent mb-4"
-                  style={{ fontFamily: "var(--font-mono)" }}
-                >
-                  {techCategories[cat]}
-                </p>
-
-                {/* Items */}
+              <div key={cat} className="tech-block border-t border-[var(--border)] pt-5">
+                <p className="text-label text-[var(--accent-strong)] mb-4">{techCategories[cat]}</p>
                 <ul className="space-y-3">
                   {items.map((tech) => {
                     const Icon = tech.icon;
                     return (
-                      <li
-                        key={tech.name}
-                        className="group flex items-center gap-2.5 py-1.5 border-b border-border hover:border-accent transition-colors duration-200"
-                      >
-                        <Icon
-                          className={`w-3.5 h-3.5 shrink-0 transition-colors duration-200 ${tech.color} opacity-70 group-hover:opacity-100`}
-                        />
-                        <span
-                          className="text-sm text-text-secondary group-hover:text-text-primary transition-colors duration-200"
-                          style={{ fontFamily: "var(--font-body)" }}
-                        >
-                          {tech.name}
+                      <li key={tech.name} className="group flex items-center gap-3">
+                        <span className="inline-flex h-5 w-5 items-center justify-center shrink-0">
+                          <Icon className="w-4 h-4 text-[var(--foreground)]" />
                         </span>
+                        <span className="text-sm font-medium text-[var(--foreground-muted)] group-hover:text-[var(--foreground)] transition-colors">{tech.name}</span>
                       </li>
                     );
                   })}

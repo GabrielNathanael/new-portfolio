@@ -11,15 +11,14 @@ export const revalidate = 21600;
 
 export const metadata: Metadata = {
   title: "Experience",
-  description: "Professional work history of Gabriel Nathanael Purba — Full Stack Developer with 4+ years of experience across startups, studios, and freelance.",
+  description: "Professional work history of Gabriel Nathanael Purba — Software Engineer with 4+ years of experience across startups, studios, and freelance.",
   alternates: { canonical: "https://www.gabrielnathanael.site/experience" },
   openGraph: {
     title: "Experience — Gabriel Nathanael Purba",
-    description: "Professional work history of Gabriel Nathanael Purba — Full Stack Developer with 4+ years of experience across startups, studios, and freelance.",
+    description: "Professional work history of Gabriel Nathanael Purba — Software Engineer with 4+ years of experience across startups, studios, and freelance.",
     url: "https://www.gabrielnathanael.site/experience",
   },
 };
-
 export default async function ExperiencePage() {
   const experiences = await getExperiences();
 

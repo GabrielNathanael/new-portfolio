@@ -18,16 +18,15 @@ export const revalidate = 21600;
 export const metadata: Metadata = {
   title: "About",
   description:
-    "Learn about Gabriel Nathanael Purba — a Full Stack Developer from Indonesia building web applications with Next.js, React, and Laravel.",
+    "Learn about Gabriel Nathanael Purba — a Software Engineer building digital products with Next.js, React, and Laravel, including AI-powered experiences.",
   alternates: { canonical: "https://www.gabrielnathanael.site/about" },
   openGraph: {
     title: "About — Gabriel Nathanael Purba",
     description:
-      "Learn about Gabriel Nathanael Purba — a Full Stack Developer from Indonesia.",
+      "Learn about Gabriel Nathanael Purba — a Software Engineer building thoughtful digital products.",
     url: "https://www.gabrielnathanael.site/about",
   },
 };
-
 export default async function AboutPage() {
   const [profile, allProjects, allCertificates, allExperiences] =
     await Promise.all([

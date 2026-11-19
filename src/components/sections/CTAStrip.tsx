@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useRef } from "react";
 import { gsap } from "gsap";
@@ -54,10 +54,10 @@ export function CTAStrip({ sectionNumber = "06" }: CTAStripProps) {
 
           {/* Main text */}
           <h2
-            className="font-bold text-text-primary leading-none tracking-tight"
+            className="font-bold text-foreground leading-none tracking-tight"
             style={{
               fontFamily: "var(--font-display)",
-              fontSize: "clamp(2.5rem, 7vw, 7rem)",
+              fontSize: "clamp(2rem, 9vw, 7rem)",
               letterSpacing: "-0.04em",
             }}
           >
@@ -66,7 +66,7 @@ export function CTAStrip({ sectionNumber = "06" }: CTAStripProps) {
             <span
               style={{
                 color: "transparent",
-                WebkitTextStroke: "1.5px var(--color-text-primary)",
+                WebkitTextStroke: "1.5px var(--foreground)",
               }}
             >
               something
@@ -83,7 +83,7 @@ export function CTAStrip({ sectionNumber = "06" }: CTAStripProps) {
             <motion.div whileHover={{ x: 6 }} transition={{ duration: 0.2 }}>
               <Link
                 href="/contact"
-                className="group inline-flex items-center gap-4 bg-accent text-bg px-8 py-4 font-bold tracking-tight transition-colors duration-300 hover:bg-accent-hover"
+                className="group inline-flex items-center gap-4 bg-accent text-[var(--on-accent)] px-8 py-4 font-bold tracking-tight transition-colors duration-300 hover:bg-[var(--accent-strong)]"
                 style={{
                   fontFamily: "var(--font-display)",
                   fontSize: "1rem",

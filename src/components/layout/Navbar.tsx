@@ -1,70 +1,89 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
-import {
-  motion,
-  AnimatePresence,
-  useScroll,
-  useMotionValueEvent,
-} from "framer-motion";
-import { useState, useEffect, useRef, useCallback } from "react";
-import { clsx } from "clsx";
-import { Home, Briefcase, Award, FolderOpen, Mail } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 
-const navLinks = [
-  { href: "/about", label: "About", icon: Home },
-  { href: "/work", label: "Work", icon: FolderOpen },
-  { href: "/experience", label: "Experience", icon: Briefcase },
-  { href: "/certificates", label: "Certificates", icon: Award },
-  { href: "/contact", label: "Contact", icon: Mail },
+type NavLink = { href: string; label: string; icon: ReactNode };
+
+const iconCls = "w-[18px] h-[18px]";
+const links: NavLink[] = [
+  { href: "/project", label: "Project", icon: <svg className={iconCls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 12 10 5 10-5"/><path d="m2 17 10 5 10-5"/></svg> },
+  { href: "/experience", label: "Experience", icon: <svg className={iconCls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg> },
+  { href: "/certificates", label: "Certificates", icon: <svg className={iconCls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.4 6 .9-4.35 4.2 1.03 6L12 16.8l-5.38 2.8 1.03-6L3.3 9.3l6-.9L12 3Z"/></svg> },
+  { href: "/about", label: "About", icon: <svg className={iconCls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.25"/><path d="M5 19.5c0-3.3 3.1-5.5 7-5.5s7 2.2 7 5.5"/></svg> },
+  { href: "/contact", label: "Contact", icon: <svg className={iconCls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 3 9.5 14.5"/><path d="M21 3 14.5 21l-5-6.5L3 9.5 21 3Z"/></svg> },
 ];
+
+const homeIcon = <svg className={iconCls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3 3 10v10h6v-6h6v6h6V10L12 3Z"/></svg>;
+
+function ThemeIcon({ dark }: { dark: boolean }) {
+  return dark ? (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M4.93 4.93l1.77 1.77M17.3 17.3l1.77 1.77M2 12h2.5M19.5 12H22M4.93 19.07l1.77-1.77M17.3 6.7l1.77-1.77"/></svg>
+  ) : (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3c.2 0 .4 0 .6.02A7 7 0 0 0 21 12.2c0 .2 0 .4 0 .59Z"/></svg>
+  );
+}
 
 export function Navbar() {
   const pathname = usePathname();
   const { theme, setTheme, resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
-  const [hidden, setHidden] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const { scrollY } = useScroll();
-  const themeButtonRef = useRef<HTMLButtonElement>(null);
+  const [railOpen, setRailOpen] = useState(false);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const mobileBtnRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => setMounted(true), []);
 
-  useMotionValueEvent(scrollY, "change", (latest) => {
-    const prev = scrollY.getPrevious() ?? 0;
-    setHidden(latest > prev && latest > 80);
-    setScrolled(latest > 20);
-  });
-
-  const toggleTheme = useCallback(async () => {
-    if (!themeButtonRef.current) return;
-
-    const newTheme = theme === "dark" ? "light" : "dark";
-
-    if (!document.startViewTransition) {
-      setTheme(newTheme);
+  useEffect(() => {
+    if (pathname === "/") {
+      document.documentElement.style.removeProperty("--nav-rail-width");
       return;
     }
+    const root = document.documentElement;
+    const apply = () => {
+      if (window.innerWidth >= 768 && railOpen) {
+        root.style.setProperty("--nav-rail-width", "14rem");
+      } else {
+        root.style.removeProperty("--nav-rail-width");
+      }
+    };
+    apply();
+    window.addEventListener("resize", apply);
+    return () => {
+      window.removeEventListener("resize", apply);
+      root.style.removeProperty("--nav-rail-width");
+    };
+  }, [railOpen, pathname]);
 
-    const { top, left, width, height } =
-      themeButtonRef.current.getBoundingClientRect();
+  useEffect(() => {
+    if (!railOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setRailOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [railOpen]);
+
+  const toggleTheme = useCallback(async (ref: React.RefObject<HTMLButtonElement | null>) => {
+    const next = (resolvedTheme || theme) === "dark" ? "light" : "dark";
+    if (!document.startViewTransition || !ref.current) {
+      setTheme(next);
+      return;
+    }
+    const { top, left, width, height } = ref.current.getBoundingClientRect();
     const x = left + width / 2;
     const y = top + height / 2;
-
     const maxRadius = Math.hypot(
-      Math.max(left, window.innerWidth - left),
-      Math.max(top, window.innerHeight - top),
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y)
     );
-
-    const transition = document.startViewTransition(async () => {
-      setTheme(newTheme);
+    const transition = document.startViewTransition(() => {
+      setTheme(next);
     });
-
     await transition.ready;
-
     document.documentElement.animate(
       {
         clipPath: [
@@ -76,231 +95,151 @@ export function Navbar() {
         duration: 500,
         easing: "ease-in-out",
         pseudoElement: "::view-transition-new(root)",
-      },
+      }
     );
-  }, [theme, setTheme]);
+  }, [resolvedTheme, theme, setTheme]);
+
+  if (pathname === "/") return null;
+
+  const isDark = (resolvedTheme || theme) === "dark";
+  const dockItems = [{ href: "/", label: "Home", icon: homeIcon }, ...links];
 
   return (
     <>
-      <motion.header
-        animate={{ y: hidden ? "-100%" : "0%" }}
-        transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-        className={clsx(
-          "fixed top-0 left-0 right-0 z-50 transition-all duration-300",
-          scrolled
-            ? "border-b border-border bg-bg/90 backdrop-blur-md"
-            : "bg-transparent",
-        )}
-      >
-        <div className="container-grid">
-          <nav className="flex items-center justify-between h-16 md:h-20">
-            {/* Wordmark */}
-            <Link href="/" className="group flex items-center gap-2">
-              <span className="text-label text-accent">©</span>
-              <span
-                className="font-display font-bold text-sm tracking-tight text-text-primary"
-                style={{ fontFamily: "var(--font-display)" }}
+      {/* Desktop navigation */}
+      {!railOpen && (
+        <button
+          type="button"
+          onClick={() => setRailOpen(true)}
+          aria-label="Open navigation"
+          className="hidden md:inline-flex fixed left-4 top-4 z-50 h-11 w-11 items-center justify-center rounded-xl border border-[var(--border)] bg-[color-mix(in_srgb,var(--surface-raised)_82%,transparent)] backdrop-blur-xl text-[var(--foreground)] hover:border-[color-mix(in_srgb,var(--accent)_35%,var(--border))] hover:text-[var(--accent)] shadow-[0_8px_24px_rgb(var(--shadow-color)/0.08)] transition-colors duration-200"
+        >
+          <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      )}
+      {railOpen && (
+        <aside
+          data-nav-rail
+          className="hidden md:flex fixed left-0 top-0 bottom-0 z-50 w-[14rem] flex-col justify-between border-r border-[var(--border)] bg-[color-mix(in_srgb,var(--background)_84%,transparent)] backdrop-blur-xl py-5 px-3 shadow-[0_20px_50px_rgb(var(--shadow-color)/0.12)]"
+        >
+          <div className="flex flex-col gap-2 w-full">
+            <div className="flex items-center justify-between gap-2 px-1">
+              <Link
+                href="/"
+                className="group/home flex items-center gap-3 h-10 rounded-xl px-2 no-underline text-[var(--foreground-muted)] hover:text-[var(--foreground)] hover:bg-[color-mix(in_srgb,var(--surface-raised)_92%,transparent)] transition-colors duration-200 min-w-0"
+                aria-label="Home"
               >
-                GNP
-              </span>
-            </Link>
-
-            {/* Desktop links */}
-            <ul className="hidden md:flex items-center gap-8">
-              {navLinks.map(({ href, label }) => (
-                <li key={href}>
-                  <Link
-                    href={href}
-                    className={clsx(
-                      "text-label transition-colors duration-200",
-                      pathname === href
-                        ? "text-accent"
-                        : "text-text-secondary hover:text-text-primary",
-                    )}
-                  >
-                    {label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-
-            {/* Right controls */}
-            <div className="flex items-center gap-4">
-              {/* Theme Toggle */}
-              {mounted && (
-                <button
-                  ref={themeButtonRef}
-                  onClick={toggleTheme}
-                  aria-label="Toggle theme"
-                  className="w-9 h-9 flex items-center justify-center rounded-md border border-border hover:border-accent transition-colors duration-200"
-                >
-                  {resolvedTheme === "dark" ? (
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                    >
-                      <circle cx="12" cy="12" r="5" />
-                      <line x1="12" y1="1" x2="12" y2="3" />
-                      <line x1="12" y1="21" x2="12" y2="23" />
-                      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
-                      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
-                      <line x1="1" y1="12" x2="3" y2="12" />
-                      <line x1="21" y1="12" x2="23" y2="12" />
-                      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
-                      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
-                    </svg>
-                  ) : (
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                    >
-                      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-                    </svg>
-                  )}
-                </button>
-              )}
-
-              {/* Mobile hamburger / close */}
+                <span className="flex h-5 w-5 items-center justify-center shrink-0 text-[var(--foreground-faint)] group-hover/home:text-[var(--accent-strong)] transition-colors duration-200">
+                  {homeIcon}
+                </span>
+                <span className="text-[0.72rem] font-medium tracking-[0.06em] text-[var(--foreground)] truncate">Gabriel Nathanael</span>
+              </Link>
               <button
-                className="md:hidden w-9 h-9 flex items-center justify-center"
-                onClick={() => setMenuOpen(!menuOpen)}
-                aria-label="Toggle menu"
+                type="button"
+                onClick={() => setRailOpen(false)}
+                aria-label="Close navigation"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--foreground-muted)] hover:text-[var(--foreground)] hover:bg-[color-mix(in_srgb,var(--surface-raised)_92%,transparent)] transition-colors duration-200"
               >
-                {menuOpen ? (
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 14 14"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                  >
-                    <line x1="1" y1="1" x2="13" y2="13" />
-                    <line x1="13" y1="1" x2="1" y2="13" />
-                  </svg>
-                ) : (
-                  <svg width="16" height="12" viewBox="0 0 16 12" fill="none">
-                    <line
-                      x1="0"
-                      y1="1"
-                      x2="16"
-                      y2="1"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                    />
-                    <line
-                      x1="0"
-                      y1="6"
-                      x2="16"
-                      y2="6"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                    />
-                    <line
-                      x1="0"
-                      y1="11"
-                      x2="16"
-                      y2="11"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                )}
+                <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
               </button>
             </div>
-          </nav>
-        </div>
-      </motion.header>
+          </div>
 
-      {/* Mobile Vertical Menu */}
-      <AnimatePresence>
-        {menuOpen && (
-          <>
-            {/* Backdrop */}
-            <motion.div
-              key="backdrop"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="md:hidden fixed inset-0 z-40 bg-text-primary/20 backdrop-blur-sm"
-              onClick={() => setMenuOpen(false)}
-            />
-
-            {/* Floating vertical menu — aligned to hamburger button */}
-            <div
-              className="md:hidden fixed z-50"
-              style={{ top: "calc(4rem + 1rem)", right: "1rem" }}
-            >
-              <div className="flex flex-col gap-3 items-end">
-                {navLinks.map(({ href, label, icon: Icon }, i) => {
-                  const active = pathname === href;
-                  return (
-                    <motion.div
-                      key={href}
-                      initial={{ opacity: 0, y: -12 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -12 }}
-                      transition={{
-                        duration: 0.35,
-                        delay: i * 0.07,
-                        ease: [0.16, 1, 0.3, 1],
-                      }}
+          <nav aria-label="Primary" className="flex-1 flex items-center py-6 w-full">
+            <ol className="flex flex-col gap-2 list-none m-0 p-0 w-full">
+              {links.map((link) => {
+                const active = pathname === link.href || pathname.startsWith(link.href + "/");
+                return (
+                  <li key={link.href} className="w-full">
+                    <Link
+                      href={link.href}
+                      aria-current={active ? "page" : undefined}
+                      className={[
+                        "group/link relative flex items-center h-10 w-full gap-3 rounded-xl px-3 no-underline transition-all duration-200",
+                        active
+                          ? "text-[var(--foreground)] bg-[color-mix(in_srgb,var(--accent-subtle)_40%,transparent)] hover:bg-[color-mix(in_srgb,var(--accent-subtle)_55%,transparent)]"
+                          : "text-[var(--foreground-muted)] hover:text-[var(--foreground)] hover:bg-[color-mix(in_srgb,var(--surface-raised)_92%,transparent)]",
+                      ].join(" ")}
                     >
-                      <Link
-                        href={href}
-                        onClick={() => setMenuOpen(false)}
-                        className="group flex items-center gap-3"
-                      >
-                        {/* Label pill */}
-                        <span
-                          className={clsx(
-                            "text-label px-4 py-2 border transition-colors duration-200 whitespace-nowrap",
-                            active
-                              ? "border-accent text-accent bg-bg"
-                              : "border-border text-text-secondary bg-bg/90 group-hover:border-accent group-hover:text-accent",
-                          )}
-                          style={{
-                            fontFamily: "var(--font-mono)",
-                            borderRadius: "var(--radius-sm)",
-                          }}
-                        >
-                          {label}
-                        </span>
+                      <span className={[
+                        "flex h-5 w-5 items-center justify-center shrink-0 transition-colors duration-200",
+                        active ? "text-[var(--accent)]" : "text-[var(--foreground-faint)] group-hover/link:text-[var(--accent-strong)]",
+                      ].join(" ")}>
+                        {link.icon}
+                      </span>
+                      <span className="text-[0.78rem] font-medium tracking-[0.1em] uppercase whitespace-nowrap">{link.label}</span>
+                      {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ol>
+          </nav>
 
-                        {/* Icon box — w-9 h-9 matches hamburger button */}
-                        <div
-                          className={clsx(
-                            "w-9 h-9 flex items-center justify-center border transition-colors duration-200",
-                            active
-                              ? "bg-accent border-accent text-bg"
-                              : "bg-surface border-border text-text-secondary group-hover:bg-accent group-hover:border-accent group-hover:text-bg",
-                          )}
-                          style={{ borderRadius: "var(--radius-sm)" }}
-                        >
-                          <Icon size={14} />
-                        </div>
-                      </Link>
-                    </motion.div>
-                  );
-                })}
-              </div>
-            </div>
-          </>
-        )}
-      </AnimatePresence>
+          <div className="flex flex-col gap-2 w-full">
+            {mounted && (
+              <button
+                ref={btnRef}
+                onClick={() => toggleTheme(btnRef)}
+                aria-label="Toggle theme"
+                className="relative flex items-center h-10 w-full gap-3 rounded-xl border border-[var(--border)] bg-[color-mix(in_srgb,var(--surface-raised)_55%,transparent)] px-3 text-[var(--foreground)] hover:border-[color-mix(in_srgb,var(--accent)_35%,var(--border))] hover:text-[var(--accent)] transition-colors duration-200"
+              >
+                <span className="flex h-5 w-5 items-center justify-center shrink-0">
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.span key={isDark ? "sun" : "moon"} initial={{ y: 6, opacity: 0, rotate: -20 }} animate={{ y: 0, opacity: 1, rotate: 0 }} exit={{ y: -6, opacity: 0, rotate: 20 }} transition={{ duration: 0.18 }} className="inline-flex">
+                      <ThemeIcon dark={isDark} />
+                    </motion.span>
+                  </AnimatePresence>
+                </span>
+                <span className="text-[0.78rem] font-medium tracking-[0.08em] uppercase whitespace-nowrap">Theme</span>
+              </button>
+            )}
+          </div>
+        </aside>
+      )}
+
+      {/* Mobile dock */}
+      <nav
+        aria-label="Mobile navigation"
+        className="md:hidden fixed inset-x-0 bottom-0 z-50 flex justify-center px-3 pointer-events-none"
+        style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))" }}
+      >
+        <div className="pointer-events-auto flex w-full max-w-[26rem] items-center gap-1 rounded-[1.75rem] border border-[var(--border)] bg-[color-mix(in_srgb,var(--surface-raised)_88%,transparent)] backdrop-blur-xl p-1.5 shadow-[0_12px_40px_rgb(var(--shadow-color)/0.14)] [transform:translateZ(0)]">
+          <ol className="flex flex-1 items-center gap-0.5 list-none m-0 p-0 min-w-0">
+            {dockItems.map((item) => {
+              const active = item.href === "/" ? pathname === "/" : pathname === item.href || pathname.startsWith(item.href + "/");
+              return (
+                <li key={item.href} className="flex-1 min-w-0">
+                  <Link
+                    href={item.href}
+                    aria-label={item.label}
+                    aria-current={active ? "page" : undefined}
+                    className={[
+                      "relative flex h-11 w-full items-center justify-center rounded-2xl no-underline transition-all duration-200",
+                      active
+                        ? "text-[var(--accent)] bg-[color-mix(in_srgb,var(--accent-subtle)_45%,transparent)]"
+                        : "text-[var(--foreground-muted)] hover:text-[var(--foreground)] hover:bg-[color-mix(in_srgb,var(--surface)_55%,transparent)]",
+                    ].join(" ")}
+                  >
+                    <span className="flex h-5 w-5 items-center justify-center">{item.icon}</span>
+                    {active && <span className="absolute bottom-1.5 h-1 w-1 rounded-full bg-[var(--accent)]" aria-hidden="true" />}
+                  </Link>
+                </li>
+              );
+            })}
+          </ol>
+          {mounted && (
+            <button
+              ref={mobileBtnRef}
+              onClick={() => toggleTheme(mobileBtnRef)}
+              aria-label="Toggle theme"
+              className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-transparent text-[var(--foreground-muted)] hover:text-[var(--foreground)] hover:bg-[color-mix(in_srgb,var(--surface)_55%,transparent)] transition-colors duration-200"
+            >
+              <ThemeIcon dark={isDark} />
+            </button>
+          )}
+        </div>
+      </nav>
     </>
   );
 }

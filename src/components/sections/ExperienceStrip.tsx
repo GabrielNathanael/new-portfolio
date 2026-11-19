@@ -1,4 +1,4 @@
-/**
+﻿/**
  * COMPONENT: Experience Timeline Section
  * Used in: Landing page
  * File: src/components/sections/ExperienceStrip.tsx
@@ -143,11 +143,11 @@ export function ExperienceStrip({ experiences }: ExperienceStripProps) {
           style={{ marginBottom: "2.5rem" }}
         >
           <div className="flex items-baseline gap-4">
-            <span className="text-label text-[var(--color-text-tertiary)]">
+            <span className="text-label text-[var(--foreground-faint)]">
               03
             </span>
             <h2
-              className="font-bold text-[var(--color-text-primary)]"
+              className="font-bold text-foreground"
               style={{
                 fontFamily: "var(--font-display)",
                 fontSize: "clamp(1.5rem, 3vw, 2.5rem)",
@@ -159,7 +159,7 @@ export function ExperienceStrip({ experiences }: ExperienceStripProps) {
           </div>
           <Link
             href="/experience"
-            className="group hidden md:flex items-center gap-3 text-label text-[var(--color-text-secondary)] hover:text-[var(--color-accent)] transition-colors duration-300"
+            className="group hidden md:flex items-center gap-3 text-label text-foreground-muted hover:text-accent transition-colors duration-300"
           >
             <span>Full history</span>
             <span className="block w-6 h-px bg-current transition-all duration-300 group-hover:w-12" />
@@ -171,14 +171,14 @@ export function ExperienceStrip({ experiences }: ExperienceStripProps) {
           {/* Static hairline track */}
           <div
             className="absolute top-0 bottom-0 w-px left-[15px] md:left-[19px]"
-            style={{ backgroundColor: "var(--color-border)" }}
+            style={{ backgroundColor: "var(--border)" }}
             aria-hidden="true"
           />
           {/* Accent line that fills in as you scroll */}
           <div
             ref={progressRef}
             className="absolute top-0 bottom-0 w-px left-[15px] md:left-[19px] origin-top"
-            style={{ backgroundColor: "var(--color-accent)" }}
+            style={{ backgroundColor: "var(--accent)" }}
             aria-hidden="true"
           />
 
@@ -193,7 +193,7 @@ export function ExperienceStrip({ experiences }: ExperienceStripProps) {
                   <span
                     className="absolute mt-[7px] w-3 h-3 rounded-full animate-ping"
                     style={{
-                      backgroundColor: "var(--color-accent)",
+                      backgroundColor: "var(--accent)",
                       opacity: 0.5,
                     }}
                     aria-hidden="true"
@@ -203,11 +203,11 @@ export function ExperienceStrip({ experiences }: ExperienceStripProps) {
                   className="exp-dot relative mt-[7px] w-3 h-3 rounded-full border-2"
                   style={{
                     backgroundColor: exp.iscurrent
-                      ? "var(--color-accent)"
-                      : "var(--color-bg, transparent)",
+                      ? "var(--accent)"
+                      : "var(--background, transparent)",
                     borderColor: exp.iscurrent
-                      ? "var(--color-accent)"
-                      : "var(--color-border)",
+                      ? "var(--accent)"
+                      : "var(--border)",
                   }}
                   aria-hidden="true"
                 />
@@ -217,7 +217,7 @@ export function ExperienceStrip({ experiences }: ExperienceStripProps) {
               <div className="group flex-1 min-w-0 -mt-0.5 transition-transform duration-300 hover:translate-x-1">
                 <div className="flex items-start justify-between gap-3 mb-1 flex-wrap">
                   <h3
-                    className="font-bold text-[var(--color-text-primary)] group-hover:text-[var(--color-accent)] transition-colors duration-300"
+                    className="font-bold text-foreground group-hover:text-accent transition-colors duration-300"
                     style={{
                       fontFamily: "var(--font-display)",
                       fontSize: "clamp(1.05rem, 1.8vw, 1.4rem)",
@@ -229,28 +229,28 @@ export function ExperienceStrip({ experiences }: ExperienceStripProps) {
                   <span
                     className={`shrink-0 text-label px-2 py-0.5 border ${
                       exp.iscurrent
-                        ? "border-[var(--color-accent)] text-[var(--color-accent)]"
-                        : "border-[var(--color-border)] text-[var(--color-text-tertiary)]"
+                        ? "border-[var(--accent)] text-accent"
+                        : "border-[var(--border)] text-[var(--foreground-faint)]"
                     }`}
                     style={{ borderRadius: "var(--radius-sm)" }}
                   >
                     {exp.employmentType}
                   </span>
                 </div>
-                <p className="text-[var(--color-text-secondary)] text-sm">
+                <p className="text-foreground-muted text-sm">
                   {exp.position}
                   {exp.location && (
-                    <span className="text-[var(--color-text-tertiary)]">
+                    <span className="text-[var(--foreground-faint)]">
                       {" "}
                       · {exp.location}
                     </span>
                   )}
                 </p>
-                <p className="text-label text-[var(--color-text-tertiary)] mt-1.5">
+                <p className="text-label text-[var(--foreground-faint)] mt-1.5">
                   {formatDate(exp.startDate)} — {formatDate(exp.endDate)}
                   <span
                     className="mx-1.5 inline-block w-1 h-1 rounded-full align-middle"
-                    style={{ backgroundColor: "var(--color-text-tertiary)" }}
+                    style={{ backgroundColor: "var(--foreground-faint)" }}
                     aria-hidden="true"
                   />
                   {formatDuration(exp.startDate, exp.endDate, exp.iscurrent)}
@@ -263,7 +263,7 @@ export function ExperienceStrip({ experiences }: ExperienceStripProps) {
         <div className="mt-8 md:hidden">
           <Link
             href="/experience"
-            className="text-label text-[var(--color-text-secondary)] hover:text-[var(--color-accent)] transition-colors flex items-center gap-3"
+            className="text-label text-foreground-muted hover:text-accent transition-colors flex items-center gap-3"
           >
             <span>Full history</span>
             <span className="block w-6 h-px bg-current" />

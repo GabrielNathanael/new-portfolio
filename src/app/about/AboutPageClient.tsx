@@ -1,11 +1,4 @@
-// src/app/about/AboutPageClient.tsx
-/**
- * CLIENT: About Page
- * File: src/app/about/AboutPageClient.tsx
- * Handles: animations, display
- * Props: photo and resume URL from Contentful
- */
-"use client";
+﻿"use client";
 
 import { useEffect, useRef } from "react";
 import { gsap } from "gsap";
@@ -27,324 +20,109 @@ interface Props {
 }
 
 const values = [
-  {
-    label: "01",
-    title: "Learn by building",
-    body: "The best way to understand something is to build it. Real projects teach what tutorials can't.",
-  },
-  {
-    label: "02",
-    title: "Code is communication",
-    body: "Clean, readable code is a form of respect — for the next developer, for future-you, and for the product.",
-  },
-  {
-    label: "03",
-    title: "Ship, then iterate",
-    body: "Perfectionism is a trap. I prefer working software in front of real users over a flawless spec in a drawer.",
-  },
-  {
-    label: "04",
-    title: "Full stack means ownership",
-    body: "Knowing both ends of the stack means I understand the system as a whole — fewer assumptions, better decisions.",
-  },
+  { label: "01", title: "Learn by building", body: "The best way to understand something is to build it. Real projects teach what tutorials can't." },
+  { label: "02", title: "Code is communication", body: "Clean, readable code is a form of respect — for the next developer, for future-you, and for the product." },
+  { label: "03", title: "Ship, then iterate", body: "Perfectionism is a trap. I prefer working software in front of real users over a flawless spec in a drawer." },
+  { label: "04", title: "Full stack means ownership", body: "Knowing both ends of the stack means I understand the system as a whole — fewer assumptions, better decisions." },
 ];
 
-export function AboutPageClient({
-  photo,
-  resume,
-  totalProjects,
-  totalCertificates,
-  totalExperiences,
-  currentJobs,
-}: Props) {
+export function AboutPageClient({ photo, resume, totalProjects, totalCertificates, totalExperiences, currentJobs }: Props) {
   const pageRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const ctx = gsap.context(() => {
-      gsap.fromTo(
-        ".about-header-el",
-        { opacity: 0, y: 30 },
-        {
-          opacity: 1,
-          y: 0,
-          duration: 0.8,
-          ease: "power3.out",
-          stagger: 0.1,
-        },
-      );
-      gsap.fromTo(
-        ".about-body-el",
-        { opacity: 0, y: 40 },
-        {
-          opacity: 1,
-          y: 0,
-          duration: 0.8,
-          ease: "power3.out",
-          stagger: 0.1,
-          scrollTrigger: {
-            trigger: ".about-body",
-            start: "top 80%",
-            once: true,
-          },
-        },
-      );
-      gsap.fromTo(
-        ".value-card",
-        { opacity: 0, y: 30 },
-        {
-          opacity: 1,
-          y: 0,
-          duration: 0.7,
-          ease: "power3.out",
-          stagger: 0.1,
-          scrollTrigger: {
-            trigger: ".values-section",
-            start: "top 80%",
-            once: true,
-          },
-        },
-      );
+      gsap.fromTo(".about-reveal", { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: 0.8, stagger: 0.08, ease: "power3.out" });
+      gsap.fromTo(".about-card", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.7, stagger: 0.08, ease: "power3.out", scrollTrigger: { trigger: ".about-body", start: "top 78%", once: true } });
+      gsap.fromTo(".value-card", { opacity: 0, y: 22 }, { opacity: 1, y: 0, duration: 0.7, stagger: 0.08, ease: "power3.out", scrollTrigger: { trigger: ".values-section", start: "top 80%", once: true } });
     }, pageRef);
     return () => ctx.revert();
   }, []);
 
-  const fallbackPhoto =
-    "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=600&q=80";
+  const fallbackPhoto = "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=600&q=80";
 
   return (
     <div ref={pageRef} className="page-offset">
-      {/* Header */}
-      <div className="container-grid page-header border-b border-border">
-        <div className="swiss-grid items-end gap-y-6">
-          <div className="col-span-12 md:col-span-8">
-            <span
-              className="about-header-el text-label text-accent block mb-3"
-              style={{ fontFamily: "var(--font-mono)" }}
-            >
-              00 / ABOUT
-            </span>
-            <h1
-              className="about-header-el font-bold text-text-primary leading-none"
-              style={{
-                fontFamily: "var(--font-display)",
-                fontSize: "clamp(2.8rem, 8vw, 6.5rem)",
-                letterSpacing: "-0.04em",
-              }}
-            >
-              The person
-              <br />
-              <span className="text-accent">behind</span>
-              <br />
-              <span
-                style={{
-                  color: "transparent",
-                  WebkitTextStroke: "1.5px var(--color-text-primary)",
-                }}
-              >
-                the code.
-              </span>
+      <section className="container-grid pt-8 pb-10 sm:pt-12 sm:pb-14">
+        <div className="grid grid-cols-12 gap-6 items-end border-b border-[var(--border)] pb-8 sm:pb-10">
+          <div className="col-span-12 lg:col-span-8">
+            <h1 className="about-reveal display text-[clamp(2.8rem,7vw,6rem)] leading-[0.96]">
+              The person <span className="text-[var(--accent-strong)]">behind</span><br />the work.
             </h1>
           </div>
+          <p className="about-reveal col-span-12 lg:col-span-4 text-[var(--foreground-muted)] text-lg leading-relaxed lg:pb-1">
+            Software engineer focused on building clear, reliable digital products end to end.
+          </p>
         </div>
-      </div>
+      </section>
 
-      {/* Bio */}
-      <div className="about-body container-grid section-padding">
-        <div className="swiss-grid items-start gap-y-8 md:gap-y-0">
-          {/* Photo */}
-          <div className="about-body-el col-span-12 md:col-span-4">
-            <div
-              className="relative overflow-hidden bg-surface"
-              style={{ aspectRatio: "3/4", borderRadius: "var(--radius-sm)" }}
-            >
-              <Image
-                src={photo ?? fallbackPhoto}
-                alt="Gabriel Nathanael Purba"
-                fill
-                className="object-cover object-top"
-                sizes="(max-width: 768px) 100vw, 33vw"
-              />
+      <section className="about-body container-grid section-padding pt-6 sm:pt-8">
+        <div className="grid grid-cols-12 gap-8 lg:gap-12 items-start">
+          <div className="about-card col-span-12 lg:col-span-4 flex flex-col gap-4">
+            <div className="relative overflow-hidden aspect-[3/4] bg-[var(--surface)]">
+              <Image src={photo ?? fallbackPhoto} alt="Gabriel Nathanael Purba" fill className="object-cover object-top" sizes="(max-width: 1024px) 100vw, 33vw" />
             </div>
-            <div className="mt-3 flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-accent animate-pulse" />
-              <span
-                className="text-label text-text-secondary"
-                style={{ fontFamily: "var(--font-mono)" }}
-              >
-                Available for freelance
+            <div className="flex items-center gap-2.5 pt-1">
+              <span className="relative flex h-2.5 w-2.5">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[var(--accent)] opacity-50" />
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[var(--accent)]" />
               </span>
+              <span className="text-sm text-[var(--foreground-muted)]">Available for opportunities</span>
             </div>
           </div>
 
-          {/* Bio text */}
-          <div className="about-body-el col-span-12 md:col-span-7 md:col-start-6 flex flex-col gap-4">
-            <h2
-              className="font-bold text-text-primary"
-              style={{
-                fontFamily: "var(--font-display)",
-                fontSize: "clamp(1.3rem, 2.5vw, 2rem)",
-                letterSpacing: "-0.03em",
-              }}
-            >
-              Hi, I'm Gabriel.
-            </h2>
-
-            <div className="space-y-3 text-text-secondary leading-relaxed text-sm md:text-base">
-              <p>
-                I'm a Full Stack Developer based in Indonesia with{" "}
-                <span className="text-text-primary font-medium">1+ year</span>{" "}
-                of experience building web applications, and a Computer Science
-                graduate from Universitas Pendidikan Ganesha.
-              </p>
-              <p>
-                I work across the full stack using{" "}
-                <span className="text-text-primary font-medium">Next.js</span>{" "}
-                and{" "}
-                <span className="text-text-primary font-medium">Laravel</span>{" "}
-                as my primary frameworks — from database design and REST APIs to
-                building modern, performant frontends. I enjoy owning the entire
-                flow of a feature, end-to-end.
-              </p>
-              <p>
-                Outside of work, I've been exploring cloud and DevOps
-                fundamentals — hands-on with AWS and GCP on personal projects.
-              </p>
+          <div className="about-card col-span-12 lg:col-span-8 flex flex-col">
+            <div className="pb-8 sm:pb-10">
+              <h2 className="display text-[clamp(1.8rem,3vw,2.6rem)] leading-[0.95] mb-5">Hi, I&apos;m Gabriel.</h2>
+              <div className="space-y-4 text-[var(--foreground-muted)] leading-relaxed text-base sm:text-lg max-w-3xl">
+                <p>I&apos;m a Software Engineer with <span className="text-[var(--foreground)] font-medium">1+ year</span> of experience building software and digital products, and a Computer Science graduate from Universitas Pendidikan Ganesha.</p>
+                <p>I work across the stack using <span className="text-[var(--foreground)] font-medium">Next.js</span> and <span className="text-[var(--foreground)] font-medium">Laravel</span> as my primary frameworks — from database design and APIs to building modern, performant interfaces. I enjoy owning the entire flow of a feature, end to end.</p>
+                <p>I also integrate <span className="text-[var(--foreground)] font-medium">AI</span> into applications, and outside of work I explore cloud and DevOps fundamentals through hands-on projects with AWS and GCP.</p>
+              </div>
             </div>
 
-            {/* Quick facts */}
-            <div className="grid grid-cols-2 gap-px border border-border mt-1">
+            <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-6 border-t border-b border-[var(--border)] py-6 sm:py-8">
               {[
-                { label: "Based in", value: "Indonesia" },
                 { label: "GPA", value: "3.89" },
                 { label: "Experience", value: "1+ year" },
                 { label: "Status", value: "Open to work" },
-              ].map(({ label, value }) => (
-                <div key={label} className="p-3 bg-surface">
-                  <span
-                    className="text-label text-text-tertiary block mb-1"
-                    style={{ fontFamily: "var(--font-mono)" }}
-                  >
-                    {label}
-                  </span>
-                  <span className="text-sm font-medium text-text-primary">
-                    {value}
-                  </span>
+              ].map((item) => (
+                <div key={item.label}>
+                  <p className="text-label text-[var(--foreground-faint)] mb-2">{item.label}</p>
+                  <p className="text-base sm:text-lg font-medium tracking-[-0.01em] text-[var(--foreground)]">{item.value}</p>
                 </div>
               ))}
             </div>
 
-            {/* CTAs */}
-            <div className="flex flex-wrap items-center gap-3">
-              <Link
-                href="/contact"
-                className="inline-flex items-center gap-2 bg-accent text-bg text-label px-5 py-3 hover:bg-accent-hover transition-colors"
-                style={{
-                  fontFamily: "var(--font-mono)",
-                  borderRadius: "var(--radius-sm)",
-                }}
-              >
-                Get in touch →
-              </Link>
-
-              {resume && (
-                <a
-                  href={resume}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  download
-                  className="inline-flex items-center gap-2 border border-border text-text-secondary text-label px-5 py-3 hover:border-accent hover:text-accent transition-colors"
-                  style={{
-                    fontFamily: "var(--font-mono)",
-                    borderRadius: "var(--radius-sm)",
-                  }}
-                >
-                  <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
-                    <path
-                      d="M6 1v7M6 8L3 5M6 8l3-3M1 11h10"
-                      stroke="currentColor"
-                      strokeWidth="1.3"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                  Resume
-                </a>
-              )}
-
-              <Link
-                href="/work"
-                className="text-label text-text-secondary hover:text-accent transition-colors"
-                style={{ fontFamily: "var(--font-mono)" }}
-              >
-                See my work
-              </Link>
+            <div className="flex flex-wrap items-center gap-4 sm:gap-5 pt-7 sm:pt-8">
+              <Link href="/contact" className="btn btn-accent">Get in touch</Link>
+              {resume && <a href={resume} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">View resume</a>}
+              <Link href="/project" className="link-inline inline-flex items-center min-h-[44px]">See my projects</Link>
             </div>
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Stats */}
-      <StatsSection
-        totalProjects={totalProjects}
-        totalCertificates={totalCertificates}
-        totalExperiences={totalExperiences}
-        currentJobs={currentJobs}
-      />
+      <StatsSection totalProjects={totalProjects} totalCertificates={totalCertificates} totalExperiences={totalExperiences} currentJobs={currentJobs} />
 
-      {/* Tech Stack */}
-      <TechStack variant="about" sectionNumber="—" />
+      <TechStack variant="about" sectionNumber="Stack" />
 
-      {/* Philosophy */}
-      <div className="values-section border-t border-border">
-        <div className="container-grid section-padding">
-          <div className="flex items-baseline gap-4 mb-6 md:mb-8">
-            <span
-              className="text-label text-text-tertiary"
-              style={{ fontFamily: "var(--font-mono)" }}
-            >
-              Philosophy
-            </span>
-            <h2
-              className="font-bold text-text-primary"
-              style={{
-                fontFamily: "var(--font-display)",
-                fontSize: "clamp(1.3rem, 2.5vw, 2rem)",
-                letterSpacing: "-0.03em",
-              }}
-            >
-              How I think about work
-            </h2>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-px border border-border">
-            {values.map((v) => (
-              <div
-                key={v.label}
-                className="value-card p-4 md:p-5 bg-surface hover:bg-surface-2 transition-colors duration-300"
-              >
-                <span
-                  className="text-label text-accent block mb-2"
-                  style={{ fontFamily: "var(--font-mono)" }}
-                >
-                  {v.label}
-                </span>
-                <h3
-                  className="font-bold text-text-primary mb-1.5"
-                  style={{
-                    fontFamily: "var(--font-display)",
-                    fontSize: "1.05rem",
-                    letterSpacing: "-0.02em",
-                  }}
-                >
-                  {v.title}
-                </h3>
-                <p className="text-text-secondary text-sm leading-relaxed">
-                  {v.body}
-                </p>
-              </div>
-            ))}
-          </div>
+      <section className="values-section container-grid section-padding pt-4 pb-16 sm:pb-24">
+        <div className="mb-8 sm:mb-10">
+          <p className="kicker mb-3">Philosophy</p>
+          <h2 className="display text-[clamp(2rem,4vw,3.2rem)] leading-[0.96]">How I think about work</h2>
         </div>
-      </div>
+        <div className="border-t border-[var(--border)]">
+          {values.map((v) => (
+            <div key={v.label} className="value-card grid grid-cols-12 gap-4 sm:gap-6 border-b border-[var(--border)] py-6 sm:py-8">
+              <p className="col-span-12 sm:col-span-2 text-label text-[var(--accent-strong)] sm:pt-1">{v.label}</p>
+              <div className="col-span-12 sm:col-span-10">
+                <h3 className="text-xl sm:text-2xl font-semibold tracking-[-0.02em] text-[var(--foreground)] mb-2">{v.title}</h3>
+                <p className="text-[var(--foreground-muted)] leading-relaxed max-w-3xl">{v.body}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

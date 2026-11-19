@@ -1,22 +1,20 @@
-import { Playfair_Display, Lora, Cinzel } from "next/font/google";
+﻿import { Fraunces, Plus_Jakarta_Sans, IBM_Plex_Mono } from "next/font/google";
 
-export const playfairDisplay = Playfair_Display({
+export const display = Fraunces({
   subsets: ["latin"],
   variable: "--font-display",
-  weight: ["400", "500", "600", "700", "800", "900"],
   display: "swap",
 });
 
-export const lora = Lora({
+export const body = Plus_Jakarta_Sans({
   subsets: ["latin"],
   variable: "--font-body",
-  weight: ["400", "500", "600", "700"],
   display: "swap",
 });
 
-export const cinzel = Cinzel({
+export const mono = IBM_Plex_Mono({
   subsets: ["latin"],
   variable: "--font-mono",
-  weight: ["400", "500", "600", "700"],
+  weight: ["400", "500", "600"],
   display: "swap",
 });

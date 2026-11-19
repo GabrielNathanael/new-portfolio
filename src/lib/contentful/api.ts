@@ -1,5 +1,4 @@
-// lib\contentful\api.ts
-// lib/contentful/api.ts
+﻿// lib/contentful/api.ts
 import { contentfulClient } from "./client";
 import {
   transformProject,
@@ -22,16 +21,15 @@ import {
 
 /**
  * Fetch all Projects from Contentful
- * Used in: /projects page, FeaturedProjects component
  */
 export async function getProjects(): Promise<Project[]> {
   try {
     const response = await contentfulClient.getEntries<ProjectSkeleton>({
       content_type: "project",
-      include: 2, // Include linked entries (tags)
+      include: 2,
     });
 
-    return response.items.map(transformProject).sort((a, b) => {
+    return (response.items || []).map(transformProject).sort((a, b) => {
       if (b.year !== a.year) return (b.year || 0) - (a.year || 0);
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
@@ -43,7 +41,6 @@ export async function getProjects(): Promise<Project[]> {
 
 /**
  * Fetch all Certificates from Contentful
- * Used in: /certificates page, LatestCertificates component
  */
 export async function getCertificates(): Promise<Certificate[]> {
   try {
@@ -51,7 +48,7 @@ export async function getCertificates(): Promise<Certificate[]> {
       content_type: "certificate",
     });
 
-    return response.items
+    return (response.items || [])
       .map(transformCertificate)
       .sort((a, b) => Number(b.year || 0) - Number(a.year || 0));
   } catch (error) {
@@ -62,7 +59,6 @@ export async function getCertificates(): Promise<Certificate[]> {
 
 /**
  * Fetch all Experiences from Contentful
- * Used in: /experience page, RecentExperience component
  */
 export async function getExperiences(): Promise<Experience[]> {
   try {
@@ -70,7 +66,7 @@ export async function getExperiences(): Promise<Experience[]> {
       content_type: "experience",
     });
 
-    return response.items.map(transformExperience);
+    return (response.items || []).map(transformExperience);
   } catch (error) {
     console.error("Error fetching experiences:", error);
     return [];
@@ -79,7 +75,6 @@ export async function getExperiences(): Promise<Experience[]> {
 
 /**
  * Fetch all Tags and generate categories
- * Used in: /projects page for ProjectFilter
  */
 export async function getTagsWithCategories(): Promise<{
   tags: string[];
@@ -90,13 +85,11 @@ export async function getTagsWithCategories(): Promise<{
       content_type: "tag",
     });
 
-    const tagEntries = response.items;
-
-    // Extract all tag names
-    const tags = tagEntries.map((tag) => tag.fields.name as string);
-
-    // Generate categories
-    const categories = generateTagCategories(tagEntries);
+    const tagEntries = response.items || [];
+    const tags = tagEntries
+      .map((tag) => (tag as any)?.fields?.name)
+      .filter((n): n is string => typeof n === "string" && n.length > 0);
+    const categories = generateTagCategories(tagEntries as any);
 
     return { tags, categories };
   } catch (error) {
@@ -107,11 +100,9 @@ export async function getTagsWithCategories(): Promise<{
 
 /**
  * Get Featured Projects (for homepage)
- * Filters by featured flag, sorts by sortOrder
  */
 export async function getFeaturedProjects(): Promise<Project[]> {
   const projects = await getProjects();
-
   return projects
     .filter((p) => p.featured)
     .sort((a, b) => a.sortOrder - b.sortOrder)
@@ -119,63 +110,40 @@ export async function getFeaturedProjects(): Promise<Project[]> {
 }
 
 /**
- * Get Latest Certificates (for homepage / section)
- * Takes up to 7 certificates
- * Priority:
- * 1. Highlighted certificates (sorted by year desc)
- * 2. Filled with latest non-highlighted certificates if needed
+ * Get Latest Certificates
  */
 export async function getLatestCertificates(): Promise<Certificate[]> {
   const certificates = await getCertificates();
-
   if (certificates.length === 0) return [];
 
-  // Sort all certificates by year descending
   const sorted = [...certificates].sort(
     (a, b) => Number(b.year) - Number(a.year),
   );
-
-  // Highlighted first
   const highlighted = sorted.filter((c) => c.highlight);
-
-  // Non-highlighted (latest)
   const nonHighlighted = sorted.filter((c) => !c.highlight);
-
-  // Combine: highlighted first, then fill with latest non-highlighted
   const result = [
     ...highlighted,
     ...nonHighlighted.slice(0, Math.max(0, 3 - highlighted.length)),
   ];
-
   return result.slice(0, 3);
 }
 
 /**
- * Get Recent Experiences (for homepage)
- * Returns up to 3 recent experiences, prioritizing current jobs
- * Sorted by: current first, then by start date descending
+ * Get Recent Experiences
  */
 export async function getRecentExperiences(): Promise<Experience[]> {
   const experiences = await getExperiences();
-
-  if (experiences.length === 0) return [];
-
-  // Sort: current jobs first, then by start date descending
-  const sorted = experiences.sort((a, b) => {
-    if (a.iscurrent && !b.iscurrent) return -1;
-    if (!a.iscurrent && b.iscurrent) return 1;
-
-    const dateA = new Date(a.startDate);
-    const dateB = new Date(b.startDate);
-    return dateB.getTime() - dateA.getTime();
-  });
-
-  return sorted.slice(0, 3); // Return max 3 experiences
+  return [...experiences]
+    .sort((a, b) => {
+      if (a.iscurrent && !b.iscurrent) return -1;
+      if (!a.iscurrent && b.iscurrent) return 1;
+      return new Date(b.startDate || 0).getTime() - new Date(a.startDate || 0).getTime();
+    })
+    .slice(0, 3);
 }
 
 /**
- * Fetch Profile (photo & resume)
- * Used in: Hero component
+ * Get Profile
  */
 export async function getProfile(): Promise<Profile | null> {
   try {
@@ -183,9 +151,7 @@ export async function getProfile(): Promise<Profile | null> {
       content_type: "profile",
       limit: 1,
     });
-
-    if (response.items.length === 0) return null;
-
+    if (!response.items || response.items.length === 0) return null;
     return transformProfile(response.items[0]);
   } catch (error) {
     console.error("Error fetching profile:", error);

@@ -1,4 +1,4 @@
-/**
+﻿/**
  * COMPONENT: Featured Projects Section
  * Used in: Landing page
  * File: src/components/sections/FeaturedProjects.tsx
@@ -34,6 +34,7 @@ function ProjectCard({
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
 
   const handleMouseMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    if (typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const x = (e.clientX - rect.left) / rect.width - 0.5;
     const y = (e.clientY - rect.top) / rect.height - 0.5;
@@ -92,7 +93,7 @@ function ProjectCard({
       >
         {/* Image container */}
         <div
-          className={`relative overflow-hidden bg-[var(--color-surface)] ${imageHeight()}`}
+          className={`relative overflow-hidden bg-surface ${imageHeight()}`}
           style={{ borderRadius: "var(--radius-sm)" }}
         >
           <Image
@@ -107,7 +108,7 @@ function ProjectCard({
             sizes="(max-width: 768px) 100vw, 50vw"
           />
           <motion.div
-            className="absolute inset-0 bg-[var(--color-text-primary)]"
+            className="absolute inset-0 bg-[var(--foreground)]"
             initial={{ opacity: 0 }}
             whileHover={{ opacity: 0.6 }}
             transition={{ duration: 0.4 }}
@@ -119,12 +120,12 @@ function ProjectCard({
             transition={{ duration: 0.3 }}
           >
             <span
-              className="text-[#F4F1EC] font-bold"
+              className="text-[var(--on-accent)] font-bold"
               style={{
                 fontFamily: "var(--font-display)",
                 fontSize: "clamp(1rem, 2.5vw, 1.8rem)",
                 textShadow:
-                  "0 2px 12px rgba(0,0,0,0.8), 0 0 40px rgba(0,0,0,0.6)",
+                  "0 2px 12px rgb(var(--shadow-color) / 0.8), 0 0 40px rgb(var(--shadow-color) / 0.6)",
               }}
             >
               Visit Project ↗
@@ -134,13 +135,13 @@ function ProjectCard({
           {/* Badges */}
           <div className="absolute top-3 left-3 flex items-center gap-2">
             <span
-              className="text-label text-[#F4F1EC]/60"
+              className="text-label text-[var(--on-accent)]/60"
               style={{ fontFamily: "var(--font-mono)" }}
             >
               {String(index + 1).padStart(2, "0")}
             </span>
             <span
-              className="text-label text-[#F4F1EC]/60 border border-[#F4F1EC]/20 px-1.5 py-0.5"
+              className="text-label text-[var(--on-accent)]/60 border border-[color-mix(in_srgb,var(--on-accent)_20%,transparent)] px-1.5 py-0.5"
               style={{
                 borderRadius: "var(--radius-sm)",
                 fontFamily: "var(--font-mono)",
@@ -155,7 +156,7 @@ function ProjectCard({
         <div className="mt-3 flex items-start justify-between gap-4">
           <div>
             <h3
-              className="font-bold text-[var(--color-text-primary)] group-hover:text-[var(--color-accent)] transition-colors duration-300"
+              className="font-bold text-foreground group-hover:text-accent transition-colors duration-300"
               style={{
                 fontFamily: "var(--font-display)",
                 fontSize: "clamp(0.95rem, 1.4vw, 1.2rem)",
@@ -164,12 +165,12 @@ function ProjectCard({
             >
               {project.title}
             </h3>
-            <p className="mt-1 text-[var(--color-text-secondary)] text-sm leading-snug line-clamp-1">
+            <p className="mt-1 text-foreground-muted text-sm leading-snug line-clamp-1">
               {project.description}
             </p>
           </div>
           <span
-            className="shrink-0 text-label text-[var(--color-text-tertiary)] mt-1"
+            className="shrink-0 text-label text-[var(--foreground-faint)] mt-1"
             style={{ fontFamily: "var(--font-mono)" }}
           >
             {project.year}
@@ -181,7 +182,7 @@ function ProjectCard({
           {project.tags.slice(0, 3).map((t: string) => (
             <span
               key={t}
-              className="text-label text-[var(--color-text-tertiary)] border border-[var(--color-border)] px-2 py-0.5"
+              className="text-label text-[var(--foreground-faint)] border border-[var(--border)] px-2 py-0.5"
               style={{
                 borderRadius: "var(--radius-sm)",
                 fontFamily: "var(--font-mono)",
@@ -237,25 +238,25 @@ export function FeaturedProjects({ projects }: FeaturedProjectsProps) {
         <div className="flex items-end justify-between mb-6 md:mb-8">
           <div className="flex items-baseline gap-4">
             <span
-              className="text-label text-[var(--color-text-tertiary)]"
+              className="text-label text-[var(--foreground-faint)]"
               style={{ fontFamily: "var(--font-mono)" }}
             >
               02
             </span>
             <h2
-              className="font-bold text-[var(--color-text-primary)]"
+              className="font-bold text-foreground"
               style={{
                 fontFamily: "var(--font-display)",
                 fontSize: "clamp(1.5rem, 3vw, 2.5rem)",
                 letterSpacing: "-0.03em",
               }}
             >
-              Selected Work
+              Selected Projects
             </h2>
           </div>
           <Link
-            href="/work"
-            className="group hidden md:flex items-center gap-3 text-label text-[var(--color-text-secondary)] hover:text-[var(--color-accent)] transition-colors duration-300"
+            href="/project"
+            className="group hidden md:flex items-center gap-3 text-label text-foreground-muted hover:text-accent transition-colors duration-300"
             style={{ fontFamily: "var(--font-mono)" }}
           >
             <span>All projects</span>
@@ -290,8 +291,8 @@ export function FeaturedProjects({ projects }: FeaturedProjectsProps) {
 
         <div className="mt-8 md:hidden">
           <Link
-            href="/work"
-            className="text-label text-[var(--color-text-secondary)] hover:text-[var(--color-accent)] transition-colors flex items-center gap-3"
+            href="/project"
+            className="text-label text-foreground-muted hover:text-accent transition-colors flex items-center gap-3"
             style={{ fontFamily: "var(--font-mono)" }}
           >
             <span>All projects</span>

@@ -1,43 +1,17 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 
 export default function NotFound() {
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center page-offset text-center px-6">
-      {/* Label */}
-      <span
-        className="text-label text-accent block mb-8"
-        style={{ fontFamily: "var(--font-mono)" }}
-      >
-        404 / NOT FOUND
-      </span>
-
-      {/* Big 404 */}
-      <h1
-        className="font-bold leading-none mb-10"
-        style={{
-          fontFamily: "var(--font-display)",
-          fontSize: "clamp(6rem, 20vw, 16rem)",
-          letterSpacing: "-0.05em",
-          color: "transparent",
-          WebkitTextStroke: "1.5px var(--color-border)",
-        }}
-      >
-        404
-      </h1>
-
-      {/* Description */}
-      <p className="text-text-secondary mb-10 max-w-sm text-sm leading-relaxed">
-        This page doesn&apos;t exist. Maybe it was moved, or maybe it never existed.
-      </p>
-
-      {/* Button */}
-      <Link
-        href="/"
-        className="inline-flex items-center gap-3 bg-accent text-bg px-6 py-3 font-bold text-sm hover:bg-accent-hover transition-colors duration-200"
-        style={{ fontFamily: "var(--font-display)", borderRadius: "var(--radius-sm)" }}
-      >
-        ← Back home
-      </Link>
+    <div className="min-h-[100svh] flex items-center justify-center px-[var(--gutter)]">
+      <div className="relative w-full max-w-3xl overflow-hidden rounded-[28px] border border-[var(--border)] bg-[color-mix(in_srgb,var(--surface-raised)_70%,transparent)] p-8 sm:p-12 text-center">
+        <div className="absolute -top-24 left-1/2 -translate-x-1/2 h-64 w-64 rounded-full bg-[var(--accent-glow)] blur-3xl" aria-hidden="true" />
+        <div className="relative">
+          <p className="kicker mb-4">404</p>
+          <h1 className="display text-[clamp(3rem,10vw,7rem)] leading-[0.94] mb-4">Page not found</h1>
+          <p className="text-[var(--foreground-muted)] text-lg max-w-xl mx-auto mb-8">The page you&apos;re looking for doesn&apos;t exist, may have moved, or never existed.</p>
+          <Link href="/" className="btn btn-accent">Back to home</Link>
+        </div>
+      </div>
     </div>
   );
 }

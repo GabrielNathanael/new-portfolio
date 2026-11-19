@@ -1,64 +1,20 @@
-// src/app/error.tsx
-/**
- * Root error boundary
- * File: src/app/error.tsx
- */
-"use client";
+﻿"use client";
 
 import { useEffect } from "react";
 import Link from "next/link";
 
-export default function Error({
-  error,
-  reset,
-}: {
-  error: Error & { digest?: string };
-  reset: () => void;
-}) {
-  useEffect(() => {
-    console.error(error);
-  }, [error]);
-
+export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  useEffect(() => { console.error(error); }, [error]);
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center page-offset text-center px-6">
-      <span
-        className="text-label text-accent block mb-4"
-        style={{ fontFamily: "var(--font-mono)" }}
-      >
-        Something went wrong
-      </span>
-      <h1
-        className="font-bold text-text-primary leading-none mb-6"
-        style={{
-          fontFamily: "var(--font-display)",
-          fontSize: "clamp(2rem, 6vw, 5rem)",
-          letterSpacing: "-0.04em",
-        }}
-      >
-        Unexpected
-        <br />
-        <span style={{ color: "transparent", WebkitTextStroke: "1.5px var(--color-text-primary)" }}>
-          Error
-        </span>
-      </h1>
-      <p className="text-text-secondary mb-10 max-w-sm text-sm leading-relaxed">
-        Something went wrong on our end. Try refreshing the page or come back later.
-      </p>
-      <div className="flex items-center gap-4">
-        <button
-          onClick={reset}
-          className="inline-flex items-center gap-2 bg-accent text-bg px-6 py-3 text-sm font-bold hover:bg-accent-hover transition-colors"
-          style={{ fontFamily: "var(--font-display)", borderRadius: "var(--radius-sm)" }}
-        >
-          Try again
-        </button>
-        <Link
-          href="/"
-          className="text-label text-text-secondary hover:text-accent transition-colors"
-          style={{ fontFamily: "var(--font-mono)" }}
-        >
-          ← Home
-        </Link>
+    <div className="min-h-[100svh] flex items-center justify-center px-[var(--gutter)]">
+      <div className="w-full max-w-2xl rounded-[28px] border border-[var(--border)] bg-[color-mix(in_srgb,var(--surface-raised)_70%,transparent)] p-8 sm:p-12 text-center">
+        <p className="kicker mb-4">Error</p>
+        <h1 className="display text-[clamp(2.4rem,6vw,4.5rem)] leading-[0.94] mb-4">Something went wrong</h1>
+        <p className="text-[var(--foreground-muted)] mb-8">An unexpected error occurred. You can try again or return to the homepage.</p>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <button onClick={reset} className="btn btn-accent">Try again</button>
+          <Link href="/" className="btn btn-ghost">Home</Link>
+        </div>
       </div>
     </div>
   );

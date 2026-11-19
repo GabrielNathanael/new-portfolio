@@ -1,9 +1,3 @@
-// src/app/page.tsx
-/**
- * PAGE: Home / Landing
- * Route: /
- * Server Component — ISR every 1 hour
- */
 import type { Metadata } from "next";
 import {
   getFeaturedProjects,
@@ -12,14 +6,9 @@ import {
   getProjects,
   getCertificates,
   getExperiences,
+  getProfile,
 } from "@/lib/contentful/api";
-import { HeroSection } from "@/components/sections/HeroSection";
-import { StatsSection } from "@/components/sections/StatsSection";
-import { FeaturedProjects } from "@/components/sections/FeaturedProjects";
-import { ExperienceStrip } from "@/components/sections/ExperienceStrip";
-import { CertificateGlimpse } from "@/components/sections/CertificateGlimpse";
-import { TechStack } from "@/components/sections/TechStack";
-import { CTAStrip } from "@/components/sections/CTAStrip";
+import HomeExperience from "@/components/home/HomeExperience";
 
 export const revalidate = 21600;
 
@@ -36,6 +25,7 @@ export default async function HomePage() {
     allProjects,
     allCertificates,
     allExperiences,
+    profile,
   ] = await Promise.all([
     getFeaturedProjects(),
     getRecentExperiences(),
@@ -43,25 +33,28 @@ export default async function HomePage() {
     getProjects(),
     getCertificates(),
     getExperiences(),
+    getProfile(),
   ]);
 
-  const currentJobs = allExperiences.filter((e) => e.iscurrent);
+  const projectsPool = (featuredProjects.length ? featuredProjects : allProjects).filter((p) => p.image);
+  const projects = (projectsPool.length ? projectsPool : (featuredProjects.length ? featuredProjects : allProjects)).slice(0, 2);
+
+  const certsPool = (latestCertificates.length ? latestCertificates : allCertificates).filter((c) => c.image);
+  const certificates = (certsPool.length ? certsPool : (latestCertificates.length ? latestCertificates : allCertificates)).slice(0, 2);
+
+  const experiences = (recentExperiences.length ? recentExperiences : allExperiences).slice(0, 2);
 
   return (
-    <>
-      <HeroSection />
-      <StatsSection
-        totalProjects={allProjects.length}
-        totalCertificates={allCertificates.length}
-        totalExperiences={allExperiences.length}
-        currentJobs={currentJobs}
-        sectionNumber="02"
-      />
-      <FeaturedProjects projects={featuredProjects} />
-      <ExperienceStrip experiences={recentExperiences} />
-      <CertificateGlimpse certificates={latestCertificates} />
-      <TechStack sectionNumber="05" />
-      <CTAStrip />
-    </>
+    <HomeExperience
+      projects={projects}
+      experiences={experiences}
+      certificates={certificates}
+      profile={profile}
+      totals={{
+        projects: allProjects.length,
+        experiences: allExperiences.length,
+        certificates: allCertificates.length,
+      }}
+    />
   );
 }

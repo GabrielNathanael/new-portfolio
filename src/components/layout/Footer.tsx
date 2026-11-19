@@ -1,4 +1,4 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 
 const footerLinks = [
   {
@@ -33,25 +33,25 @@ export function Footer() {
           {/* Left */}
           <div className="flex flex-col gap-1">
             <span
-              className="font-bold text-sm tracking-tight text-text-primary"
+              className="font-bold text-sm tracking-tight text-foreground"
               style={{ fontFamily: "var(--font-display)" }}
             >
               Gabriel Nathanael Purba
             </span>
-            <span className="text-label text-text-tertiary">
-              Full Stack Developer — {year}
+            <span className="text-label text-[var(--foreground-faint)]">
+              Software Engineer — {year}
             </span>
           </div>
 
           {/* Right */}
-          <ul className="flex items-center gap-6">
+          <ul className="flex flex-wrap items-center gap-x-5 gap-y-3 sm:gap-6">
             {footerLinks.map(({ href, label, external }) => (
               <li key={href}>
                 <Link
                   href={href}
                   target={external ? "_blank" : undefined}
                   rel={external ? "noopener noreferrer" : undefined}
-                  className="text-label text-text-secondary hover:text-accent transition-colors duration-200"
+                  className="inline-flex min-h-11 items-center text-label text-foreground-muted hover:text-accent transition-colors duration-200"
                 >
                   {label}
                 </Link>

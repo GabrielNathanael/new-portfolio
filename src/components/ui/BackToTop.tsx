@@ -32,7 +32,7 @@ export function BackToTop() {
           transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
           whileHover={{ y: -2 }}
           aria-label="Back to top"
-          className="fixed bottom-6 right-6 z-40 w-9 h-9 flex items-center justify-center border border-[var(--color-border)] bg-[var(--color-bg)]/90 backdrop-blur-sm text-[var(--color-text-secondary)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] transition-colors duration-200"
+          className="fixed bottom-6 right-6 z-40 w-9 h-9 flex items-center justify-center border border-border bg-background/90 backdrop-blur-sm text-foreground-muted hover:border-accent hover:text-accent transition-colors duration-200"
           style={{ borderRadius: "var(--radius-sm)" }}
         >
           <svg width="12" height="12" viewBox="0 0 12 12" fill="none">

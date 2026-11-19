@@ -1,4 +1,4 @@
-/**
+﻿/**
  * STATIC DATA: Tech Stack
  * File: src/lib/data/techstack.ts
  */
@@ -52,7 +52,7 @@ export const techStack: TechItem[] = [
     name: "Next.js",
     category: "framework",
     icon: SiNextdotjs,
-    color: "text-[var(--color-text-primary)]",
+    color: "text-[var(--foreground)]",
   },
   {
     name: "React",
@@ -119,3 +119,4 @@ export const categoryOrder: TechItem["category"][] = [
   "cloud",
   "tools",
 ];
+

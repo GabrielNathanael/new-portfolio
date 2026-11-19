@@ -43,7 +43,7 @@ export function AnimatedBorder({ className = "", delay = 0 }: AnimatedBorderProp
   return (
     <div
       ref={ref}
-      className={`h-px bg-[var(--color-border)] ${className}`}
+      className={`h-px bg-border ${className}`}
       style={{ transformOrigin: "left" }}
     />
   );

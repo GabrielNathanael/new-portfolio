@@ -77,7 +77,7 @@ export function ProgressBar() {
         left: 0,
         height: "2px",
         width: "0%",
-        backgroundColor: "var(--color-accent)",
+        backgroundColor: "var(--accent)",
         zIndex: 9999,
         opacity: 1,
         transformOrigin: "left",
