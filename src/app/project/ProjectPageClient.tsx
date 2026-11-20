@@ -53,35 +53,42 @@ export function ProjectPageClient({
       intro.fromTo(rule, { scaleX: 0, transformOrigin: "left center" }, { scaleX: 1, duration: 0.8 }, 0.12);
     }
 
-    // Deliberately obvious image entrances: clip reveal + scale + lift.
-    q("[data-highlight-media]").forEach((media: HTMLElement) => {
-      const img = media.querySelector("img");
-      gsap.fromTo(
-        media,
-        { opacity: 0, y: 64, clipPath: "inset(16% 16% 16% 16% round 20px)" },
-        {
-          opacity: 1,
-          y: 0,
-          clipPath: "inset(0% 0% 0% 0% round 20px)",
-          duration: 1.2,
-          ease: "power3.out",
-          scrollTrigger: { trigger: media, start: "top 88%", once: true },
-        }
-      );
-      if (img) {
-        gsap.fromTo(
-          img,
-          { scale: 1.18 },
+    // Left/right editorial scenes with the same entrance language as the
+    // certificate page: media clips in from the side, text rises after it.
+    q("[data-project-scene]").forEach((scene: HTMLElement) => {
+      const text = scene.querySelector<HTMLElement>("[data-project-text]");
+      const media = scene.querySelector<HTMLElement>("[data-project-media]");
+      if (!text || !media) return;
+      const reverse = scene.dataset.projectScene === "reverse";
+      gsap.set([text, media], { opacity: 0 });
+      gsap.timeline({
+        scrollTrigger: { trigger: scene, start: "top 84%", once: true },
+      })
+        .fromTo(
+          media,
           {
-            scale: 1,
-            duration: 1.2,
+            opacity: 0,
+            x: reverse ? -56 : 56,
+            clipPath: reverse
+              ? "inset(0% 100% 0% 0% round 18px)"
+              : "inset(0% 0% 0% 100% round 18px)",
+          },
+          {
+            opacity: 1,
+            x: 0,
+            clipPath: "inset(0% 0% 0% 0% round 18px)",
+            duration: 0.95,
             ease: "power3.out",
-            scrollTrigger: { trigger: media, start: "top 88%", once: true },
-          }
+          },
+          0
+        )
+        .fromTo(
+          text,
+          { opacity: 0, y: 32 },
+          { opacity: 1, y: 0, duration: 0.8, ease: "power3.out" },
+          0.14
         );
-      }
     });
-
     // The archive is two slides: scrolling moves horizontally to the next.
     const slider = q(".record-slider")[0] as HTMLElement | undefined;
     const track = q(".record-slider-track")[0] as HTMLElement | undefined;
@@ -167,12 +174,13 @@ export function ProjectPageClient({
                         key={project.id}
                         id={`highlight-${project.id}`}
                         aria-labelledby={`highlight-title-${project.id}`}
+                        data-project-scene={index % 2 === 1 ? "reverse" : "normal"}
                         className="container-grid scroll-mt-24 border-t border-[var(--border)] py-12 sm:py-16 lg:py-20"
                       >
                         <div className="grid grid-cols-12 gap-y-8 lg:gap-x-12 items-center">
                           <div
                             className={`col-span-12 lg:col-span-7 ${reverse ? "lg:order-2" : "lg:order-1"}`}
-                            data-highlight-media
+                            data-project-media
                           >
                             <motion.div
                               whileHover={reduceMotion ? undefined : { scale: 1.02 }}
@@ -195,6 +203,7 @@ export function ProjectPageClient({
                           </div>
 
                           <div
+                            data-project-text
                             className={`col-span-12 lg:col-span-5 ${reverse ? "lg:order-1" : "lg:order-2"}`}
                           >
                             <p data-from="top" className="text-label text-[var(--foreground-faint)] mb-4">
@@ -367,25 +376,7 @@ export function ProjectPageClient({
           ) : null}
 
 
-                    <section className="container-grid pb-6" aria-label="Next steps">
-            <div className="grid grid-cols-12 gap-6 items-end border-t border-[var(--border)] pt-9">
-              <div className="col-span-12 lg:col-span-8">
-                <p className="pull-statement text-[clamp(1.6rem,3.2vw,2.8rem)] max-w-3xl">
-                  What I learned along the way is here too.
-                </p>
-              </div>
-              <div className="col-span-12 lg:col-span-4 flex flex-wrap gap-x-6 gap-y-2 lg:justify-end">
-                <Link href="/certificates" className="explore-link">
-                  See certificates <span className="explore-arrow" aria-hidden="true">↗</span>
-                </Link>
-                <Link href="/experience" className="explore-link">
-                  See my experience <span className="explore-arrow" aria-hidden="true">↗</span>
-                </Link>
-              </div>
-            </div>
-          </section>
-
-<PageFlowFooter currentHref="/project" />
+                    <PageFlowFooter currentHref="/project" />
         </article>
       </div>
     </div>

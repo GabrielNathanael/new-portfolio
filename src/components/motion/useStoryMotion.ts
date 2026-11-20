@@ -32,7 +32,8 @@ export type StoryMotionApi = {
  */
 export function useStoryMotion(
   rootRef: RefObject<HTMLElement | null>,
-  onSetup?: (api: StoryMotionApi) => void
+  onSetup?: (api: StoryMotionApi) => void,
+  options?: { lenis?: boolean }
 ) {
   const setupRef = useRef(onSetup);
   useEffect(() => {
@@ -57,7 +58,7 @@ export function useStoryMotion(
 
     let lenis: Lenis | null = null;
     let onTick: ((time: number) => void) | null = null;
-    if (!reduce && !simplify) {
+    if (!reduce && !simplify && options?.lenis !== false) {
       lenis = new Lenis({ duration: 1.15, smoothWheel: true, syncTouch: false });
       lenis.on("scroll", ScrollTrigger.update);
       onTick = (time: number) => lenis?.raf(time * 1000);

@@ -370,25 +370,7 @@ export function CertificatesPageClient({ certificates }: Props) {
           ) : null}
 
 
-                    <section className="container-grid pb-6" aria-label="Next steps">
-            <div className="grid grid-cols-12 gap-6 items-end border-t border-[var(--border)] pt-9">
-              <div className="col-span-12 lg:col-span-8">
-                <p className="pull-statement text-[clamp(1.6rem,3.2vw,2.8rem)] max-w-3xl">
-                  Have a question? Get in touch.
-                </p>
-              </div>
-              <div className="col-span-12 lg:col-span-4 flex flex-wrap gap-x-6 gap-y-2 lg:justify-end">
-                <Link href="/contact" className="explore-link">
-                  Contact me <span className="explore-arrow" aria-hidden="true">↗</span>
-                </Link>
-                <Link href="/project" className="explore-link">
-                  Back to projects <span className="explore-arrow" aria-hidden="true">↗</span>
-                </Link>
-              </div>
-            </div>
-          </section>
-
-<PageFlowFooter currentHref="/certificates" />
+                    <PageFlowFooter currentHref="/certificates" />
         </article>
       </div>
 

@@ -1,41 +1,55 @@
 import Link from "next/link";
-import { continueLabel, getNextStep } from "@/lib/navigation/flow";
+import {
+  CLOSING_LINKS,
+  continueLabel,
+  getNextStep,
+  getStep,
+} from "@/lib/navigation/flow";
 
 /**
- * Consistent end-of-page continuation block.
- * Primary = next step in the guided cycle; secondary = a quiet return to the
- * opening story (there is no persistent navigation anywhere on the site).
+ * ONE consolidated closing block per page:
+ * one statement, one descriptor, ONE primary action, plus the small secondary
+ * links that point somewhere OTHER than the primary destination. No duplicate
+ * routes, no duplicate headings.
  */
 export function PageFlowFooter({ currentHref }: { currentHref: string }) {
   const next = getNextStep(currentHref);
+  const current = getStep(currentHref);
   const label = continueLabel(next);
+
+  const secondary = (CLOSING_LINKS[currentHref] ?? []).filter(
+    (link) => link.href !== next.href
+  );
 
   return (
     <section
       aria-label="Continue"
       className="container-grid pb-28 pt-4 sm:pb-32"
     >
-      <div className="border-t border-[var(--border)] pt-8 sm:pt-10">
-        <p className="kicker mb-3">Next</p>
-        <div className="grid grid-cols-12 gap-x-6 gap-y-6 items-end">
-          <div className="col-span-12 lg:col-span-7">
-            <h2 className="display text-[clamp(1.8rem,4vw,3rem)] leading-[1] mb-3">
-              {next.href === "/" ? "Start over from the beginning." : `Continue with ${next.label.toLowerCase()}.`}
+      <div className="border-t border-[var(--border)] pt-9 sm:pt-12">
+        <div className="grid grid-cols-12 gap-x-6 gap-y-8 items-end">
+          <div className="col-span-12 lg:col-span-8">
+            <p className="kicker mb-5">Next</p>
+            <h2 className="pull-statement display text-[clamp(1.9rem,4.2vw,3.2rem)] leading-[1.02] tracking-[-0.02em] max-w-3xl">
+              {current?.closing ?? next.label}
             </h2>
-            <p className="text-[var(--foreground-muted)] text-base sm:text-lg leading-relaxed max-w-xl">
+            <p className="mt-5 text-[var(--foreground-muted)] text-base sm:text-lg leading-relaxed max-w-xl">
               {next.descriptor}
             </p>
           </div>
-          <div className="col-span-12 lg:col-span-5 flex flex-col sm:flex-row lg:flex-col items-start sm:items-center lg:items-start gap-4 lg:gap-3 lg:justify-end">
-            <Link href={next.href} className="btn btn-accent w-full sm:w-auto lg:w-full justify-center">
+          <div className="col-span-12 lg:col-span-4 flex flex-col items-start gap-5 lg:items-end">
+            <Link href={next.href} className="btn btn-accent w-full sm:w-auto justify-center">
               {label} <span aria-hidden="true">↗</span>
             </Link>
-            <Link
-              href="/"
-              className="link-inline inline-flex items-center min-h-[44px] text-[var(--foreground-muted)] hover:text-[var(--foreground)]"
-            >
-              Back to the opening
-            </Link>
+            {secondary.length > 0 ? (
+              <div className="flex flex-wrap gap-x-6 gap-y-2 lg:justify-end">
+                {secondary.map((link) => (
+                  <Link key={link.href} href={link.href} className="explore-link">
+                    {link.label} <span className="explore-arrow" aria-hidden="true">↗</span>
+                  </Link>
+                ))}
+              </div>
+            ) : null}
           </div>
         </div>
       </div>

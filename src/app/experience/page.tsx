@@ -25,15 +25,15 @@ export const metadata: Metadata = {
 export default async function ExperiencePage() {
   const experiences = await getExperiences();
 
-  // Chronological journey: earliest to latest (truthful narrative order)
+  // Most recent first, back to the earliest (truthful chronology, reversed).
   const journey = [...experiences].sort((a, b) => {
     const aStart = a.startDate ? new Date(a.startDate).getTime() : 0;
     const bStart = b.startDate ? new Date(b.startDate).getTime() : 0;
-    if (aStart !== bStart) return aStart - bStart;
+    if (aStart !== bStart) return bStart - aStart;
 
     const aEnd = a.iscurrent ? Number.POSITIVE_INFINITY : a.endDate ? new Date(a.endDate).getTime() : 0;
     const bEnd = b.iscurrent ? Number.POSITIVE_INFINITY : b.endDate ? new Date(b.endDate).getTime() : 0;
-    return aEnd - bEnd;
+    return bEnd - aEnd;
   });
 
   return <ExperiencePageClient experiences={journey} />;

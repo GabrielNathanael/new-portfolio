@@ -170,7 +170,9 @@ export function ExperiencePageClient({ experiences }: Props) {
     }
   }, []);
 
-  useStoryMotion(pageRef, setupHero);
+  // Lenis is disabled here: native scroll + ScrollTrigger snap avoids the
+  // double-jump where Lenis inertia pushed past the snapped panel.
+  useStoryMotion(pageRef, setupHero, { lenis: false });
 
   /**
    * The horizontal story. Pinned + scrubbed + snapped on desktop, with a
@@ -200,7 +202,7 @@ export function ExperiencePageClient({ experiences }: Props) {
         // progress rail and the stage's vertical padding.
         const overflows = panels.some((panel) => {
           const inner = panel.querySelector<HTMLElement>(".exp-panel-inner");
-          return !!inner && inner.scrollHeight > window.innerHeight - 128;
+          return !!inner && inner.scrollHeight > window.innerHeight - 32;
         });
 
         if (reduceMotion || overflows) {
@@ -227,9 +229,11 @@ export function ExperiencePageClient({ experiences }: Props) {
             invalidateOnRefresh: true,
             snap: {
               snapTo: 1 / Math.max(1, panels.length - 1),
-              duration: { min: 0.2, max: 0.55 },
-              delay: 0.06,
+              duration: { min: 0.3, max: 0.5 },
+              delay: 0.18,
               ease: "power2.inOut",
+              directional: false,
+              inertia: false,
             },
             onUpdate: (self) => {
               setFill?.(self.progress);
@@ -321,7 +325,7 @@ export function ExperiencePageClient({ experiences }: Props) {
                     data-hero-el
                     className="col-span-12 md:col-span-7 text-base sm:text-lg leading-relaxed text-[var(--foreground-muted)]"
                   >
-                    My roles and responsibilities, from the first one to the most recent.
+                    My roles and responsibilities, from the most recent back to the start.
                   </p>
                   <div
                     data-hero-el
@@ -396,25 +400,7 @@ export function ExperiencePageClient({ experiences }: Props) {
             </section>
           ) : null}
 
-                    <section className="container-grid pb-6" aria-label="Next steps">
-            <div className="grid grid-cols-12 gap-6 items-end border-t border-[var(--border)] pt-9">
-              <div className="col-span-12 lg:col-span-8">
-                <p className="pull-statement text-[clamp(1.6rem,3.2vw,2.8rem)] max-w-3xl">
-                  See the projects that came out of these roles.
-                </p>
-              </div>
-              <div className="col-span-12 lg:col-span-4 flex flex-wrap gap-x-6 gap-y-2 lg:justify-end">
-                <Link href="/project" className="explore-link">
-                  See the work <span className="explore-arrow" aria-hidden="true">↗</span>
-                </Link>
-                <Link href="/about" className="explore-link">
-                  About me <span className="explore-arrow" aria-hidden="true">↗</span>
-                </Link>
-              </div>
-            </div>
-          </section>
-
-<PageFlowFooter currentHref="/experience" />
+                    <PageFlowFooter currentHref="/experience" />
         </article>
       </div>
     </div>

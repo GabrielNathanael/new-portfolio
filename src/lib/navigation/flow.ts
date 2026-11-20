@@ -2,8 +2,9 @@
  * Single source of truth for the guided portfolio flow.
  *
  * Home is an immersive story with quiet, contextual ways to branch deeper —
- * never a directory. Every inner page ends with a "Continue" action that follows
- * this cycle, plus a secondary link back to the opening.
+ * never a directory. Every inner page ends with ONE consolidated closing block:
+ * a single statement, a short descriptor, one primary action to the next step,
+ * and one quiet link back to the opening.
  */
 
 export type FlowStep = {
@@ -11,6 +12,8 @@ export type FlowStep = {
   href: string;
   label: string;
   descriptor: string;
+  /** The single large closing statement shown on THIS page. */
+  closing: string;
 };
 
 export const FLOW_STEPS: FlowStep[] = [
@@ -19,36 +22,42 @@ export const FLOW_STEPS: FlowStep[] = [
     href: "/",
     label: "Home",
     descriptor: "Start here — the directory to everything.",
+    closing: "Every good project begins with a note.",
   },
   {
     id: "about",
     href: "/about",
     label: "About",
     descriptor: "The person behind the work — story, principles, and where things stand now.",
+    closing: "Where this goes next.",
   },
   {
     id: "experience",
     href: "/experience",
     label: "Experience",
     descriptor: "Roles, responsibilities, and the path so far.",
+    closing: "See the projects that came out of these roles.",
   },
   {
     id: "project",
     href: "/project",
     label: "Projects",
     descriptor: "Featured builds, then the complete archive — every project and its links.",
+    closing: "What I learned along the way is here too.",
   },
   {
     id: "certificates",
     href: "/certificates",
     label: "Certificates",
     descriptor: "Verified learning, inspectable one certificate at a time.",
+    closing: "Have a question? Get in touch.",
   },
   {
     id: "contact",
     href: "/contact",
     label: "Contact",
     descriptor: "Start a conversation.",
+    closing: "Have a question? Get in touch.",
   },
 ];
 
@@ -70,3 +79,19 @@ export function getNextStep(href: string): FlowStep {
 export function continueLabel(next: FlowStep): string {
   return next.href === "/" ? "Back to Home" : `Continue to ${next.label}`;
 }
+
+/**
+ * Small secondary links kept from the original closing blocks. Every entry
+ * points to a DIFFERENT destination than the page's primary "Continue" button,
+ * so the footer never shows two links to the same route.
+ */
+export const CLOSING_LINKS: Record<string, { href: string; label: string }[]> = {
+  "/about": [{ href: "/project", label: "Explore projects" }],
+  "/experience": [{ href: "/about", label: "About me" }],
+  "/project": [{ href: "/experience", label: "See my experience" }],
+  "/certificates": [{ href: "/project", label: "Back to projects" }],
+  "/contact": [
+    { href: "/about", label: "Meet the person" },
+    { href: "/project", label: "See the work" },
+  ],
+};
