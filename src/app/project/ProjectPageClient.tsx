@@ -1,216 +1,393 @@
-﻿"use client";
+"use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { gsap } from "gsap";
+import { useCallback, useRef } from "react";
 import Image from "next/image";
+import Link from "next/link";
+import { motion, useReducedMotion } from "framer-motion";
+import { PageFlowFooter } from "@/components/layout/PageFlowFooter";
+import { AtmosphereCanvas } from "@/components/motion/AtmosphereCanvas";
+import {
+  useStoryMotion,
+  type StoryMotionApi,
+} from "@/components/motion/useStoryMotion";
 import type { Project } from "@/lib/contentful/types";
 
-const ITEMS_PER_PAGE = 6;
-
 interface ProjectPageClientProps {
-  projects: Project[];
-  tagCategories?: Record<string, string[]>;
+  highlights: Project[];
+  archive: Project[];
+  totalCount: number;
 }
 
-function ProjectModal({ project, onClose }: { project: Project; onClose: () => void }) {
-  useEffect(() => {
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => { document.body.style.overflow = prev; window.removeEventListener("keydown", onKey); };
-  }, [onClose]);
+const ease = [0.16, 1, 0.3, 1] as const;
 
-  return (
-    <>
-      <motion.div className="fixed inset-0 z-50 bg-[var(--overlay)] backdrop-blur-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
-      <div className="fixed inset-0 z-50 overflow-y-auto p-4 sm:p-6">
-        <div className="min-h-full flex items-center justify-center">
-          <motion.div
-            initial={{ opacity: 0, y: 18, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 12, scale: 0.98 }}
-            transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-            onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-5xl overflow-hidden rounded-[24px] border border-[var(--border)] bg-[color-mix(in_srgb,var(--surface-raised)_92%,transparent)] grid md:grid-cols-[1.1fr_0.9fr]"
-          >
-            <button onClick={onClose} aria-label="Close" className="absolute top-3 right-3 z-20 h-10 w-10 inline-flex items-center justify-center rounded-xl border border-[var(--border)] bg-[color-mix(in_srgb,var(--background)_70%,transparent)] text-[var(--foreground-muted)] hover:text-[var(--foreground)] hover:border-[color-mix(in_srgb,var(--accent)_30%,var(--border))] transition-colors">
-              <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg>
-            </button>
-            <div className="relative min-h-[280px] md:min-h-[520px] bg-[color-mix(in_srgb,var(--surface)_55%,transparent)] p-5 sm:p-8 flex items-center justify-center">
-              <Image src={project.image} alt={project.title} width={project.imageWidth || 1200} height={project.imageHeight || 800} className="w-full h-auto max-h-[60vh] object-contain rounded-xl" sizes="(max-width: 768px) 100vw, 55vw" priority />
-            </div>
-            <div className="p-6 sm:p-8 flex flex-col gap-4">
-              <div className="flex items-center gap-2 flex-wrap pr-10">
-                <span className="text-label px-2.5 py-1 rounded-full border border-[color-mix(in_srgb,var(--accent)_30%,var(--border))] bg-[color-mix(in_srgb,var(--accent-subtle)_50%,transparent)] text-[var(--accent-strong)]">{project.projectType}</span>
-                <span className="text-label text-[var(--foreground-faint)]">{project.year}</span>
-              </div>
-              <h2 className="display text-[clamp(1.7rem,3vw,2.4rem)] leading-[0.95]">{project.title}</h2>
-              <p className="text-[var(--foreground-muted)] leading-relaxed">{project.description}</p>
-              {Array.isArray(project.tags) && project.tags.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {project.tags.map((t) => (
-                    <span key={t} className="tag !text-[0.78rem] !py-1 !px-2.5">{t}</span>
-                  ))}
-                </div>
-              )}
-              <div className="mt-auto pt-4 border-t border-[var(--border)] flex flex-wrap gap-2.5">
-                {project.demoUrl && <a href={project.demoUrl} target="_blank" rel="noopener noreferrer" className="btn btn-accent !py-2.5 !px-4 text-sm">Live demo</a>}
-                {project.githubUrl && <a href={project.githubUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost !py-2.5 !px-4 text-sm">GitHub</a>}
-              </div>
-            </div>
-          </motion.div>
-        </div>
-      </div>
-    </>
-  );
-}
+export function ProjectPageClient({
+  highlights = [],
+  archive = [],
+  totalCount = 0,
+}: ProjectPageClientProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const prefersReducedMotion = useReducedMotion();
+  const reduceMotion = !!prefersReducedMotion;
+  const safeHighlights = Array.isArray(highlights) ? highlights : [];
+  const safeArchive = Array.isArray(archive) ? archive : [];
+  const mid = Math.ceil(safeArchive.length / 2);
+  const archiveRows = [safeArchive.slice(0, mid), safeArchive.slice(mid)];
 
-export function ProjectPageClient({ projects = [], tagCategories = {} }: ProjectPageClientProps) {
-  const [activeFilter, setActiveFilter] = useState("All");
-  const [currentPage, setCurrentPage] = useState(1);
-  const [selectedProject, setSelectedProject] = useState<Project | null>(null);
-  const [openCategories, setOpenCategories] = useState<Set<string>>(new Set());
-  const headerRef = useRef<HTMLDivElement>(null);
+  const setupHero = useCallback((api: StoryMotionApi) => {
+    const { gsap, q, reduce, simplify } = api;
+    if (reduce) return;
 
-  const safeProjects = Array.isArray(projects) ? projects : [];
-  const safeTagCategories = tagCategories && typeof tagCategories === "object" ? tagCategories : {};
+    // Short, non-scrub entrance so the opening is readable on load.
+    const words = q("[data-hero-title] .word");
+    const layers = q(".project-hero [data-hero-el]");
+    const rule = q("[data-hero-rule]");
+    const intro = gsap.timeline({ defaults: { ease: "power3.out" } });
+    if (words.length) {
+      intro.from(words, {
+        yPercent: 118, opacity: 0, filter: "blur(12px)",
+        stagger: 0.012, duration: 0.8,
+      }, 0);
+    }
+    if (layers.length) intro.from(layers, { y: 28, opacity: 0, stagger: 0.07, duration: 0.7 }, 0.08);
+    if (rule.length) {
+      intro.fromTo(rule, { scaleX: 0, transformOrigin: "left center" }, { scaleX: 1, duration: 0.8 }, 0.12);
+    }
 
-  const toggleCategory = useCallback((category: string) => {
-    setOpenCategories((prev) => {
-      const next = new Set(prev);
-      next.has(category) ? next.delete(category) : next.add(category);
-      return next;
+    // Deliberately obvious image entrances: clip reveal + scale + lift.
+    q("[data-highlight-media]").forEach((media: HTMLElement) => {
+      const img = media.querySelector("img");
+      gsap.fromTo(
+        media,
+        { opacity: 0, y: 64, clipPath: "inset(16% 16% 16% 16% round 20px)" },
+        {
+          opacity: 1,
+          y: 0,
+          clipPath: "inset(0% 0% 0% 0% round 20px)",
+          duration: 1.2,
+          ease: "power3.out",
+          scrollTrigger: { trigger: media, start: "top 88%", once: true },
+        }
+      );
+      if (img) {
+        gsap.fromTo(
+          img,
+          { scale: 1.18 },
+          {
+            scale: 1,
+            duration: 1.2,
+            ease: "power3.out",
+            scrollTrigger: { trigger: media, start: "top 88%", once: true },
+          }
+        );
+      }
     });
+
+    // The archive is two slides: scrolling moves horizontally to the next.
+    const slider = q(".record-slider")[0] as HTMLElement | undefined;
+    const track = q(".record-slider-track")[0] as HTMLElement | undefined;
+    const progress = q(".record-slider-progress span")[0] as HTMLElement | undefined;
+    if (slider && track) {
+      const slideTl = gsap.timeline({
+        scrollTrigger: {
+          trigger: slider,
+          start: "top top",
+          end: "+=100%",
+          scrub: simplify ? 0.2 : 0.8,
+          pin: true,
+          anticipatePin: 1,
+          invalidateOnRefresh: true,
+        },
+      });
+      slideTl.to(track, { xPercent: -50, ease: "none" }, 0);
+      if (progress) slideTl.fromTo(progress, { scaleX: 0 }, { scaleX: 1, ease: "none" }, 0);
+    }
   }, []);
 
-  const getTags = (p: Project) => Array.isArray(p?.tags) ? p.tags : [];
-  const filtered = activeFilter === "All" ? safeProjects : safeProjects.filter((p) => getTags(p).includes(activeFilter));
-  const totalPages = Math.ceil(filtered.length / ITEMS_PER_PAGE) || 1;
-  const paginated = filtered.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
+  useStoryMotion(rootRef, setupHero);
 
-  useEffect(() => { setCurrentPage(1); }, [activeFilter]);
-  useEffect(() => {
-    const ctx = gsap.context(() => {
-      gsap.fromTo(".project-reveal", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.8, stagger: 0.08, ease: "power3.out" });
-    }, headerRef);
-    return () => ctx.revert();
-  }, []);
+  const hasProjects = totalCount > 0;
 
   return (
-    <div className="page-offset">
-      <section ref={headerRef} className="container-grid pt-8 pb-10 sm:pt-12 sm:pb-14">
-        <div className="grid grid-cols-12 gap-6 items-end border-b border-[var(--border)] pb-8 sm:pb-10">
-          <div className="col-span-12 lg:col-span-8">
-            <h1 className="project-reveal display text-[clamp(2.8rem,7vw,6rem)] leading-[0.96]">Selected <span className="text-[var(--accent-strong)]">projects</span></h1>
-          </div>
-          <p className="project-reveal col-span-12 lg:col-span-4 text-[var(--foreground-muted)] text-lg leading-relaxed lg:pb-1">
-            A mix of work and personal projects — products, experiments, and builds I&apos;ve shipped.
-          </p>
-        </div>
-      </section>
-
-      <section className="container-grid pb-8 sm:pb-10">
-        <div className="flex flex-col gap-5">
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            <div className="flex items-center gap-3">
-              <button onClick={() => setActiveFilter("All")} className={`inline-flex items-center min-h-[44px] py-2 text-xs font-semibold tracking-[0.08em] uppercase transition-colors border-b ${activeFilter === "All" ? "text-[var(--accent-strong)] border-[var(--accent)]" : "text-[var(--foreground-muted)] border-transparent hover:text-[var(--foreground)]"}`}>All</button>
-              <span className="text-label text-[var(--foreground-faint)]">{filtered.length} project{filtered.length !== 1 ? "s" : ""}</span>
+    <div className="story-root">
+      <AtmosphereCanvas />
+      <div ref={rootRef} className="page-story page-offset">
+        <article aria-label="Projects by Gabriel Nathanael Purba">
+          {/* ===== OPENING ===== */}
+          <section data-page-hero className="project-hero relative overflow-hidden">
+            <div
+              className="project-hero-glow pointer-events-none absolute right-[-6%] top-[2%] h-[60vh] w-[48vw] rounded-full blur-3xl opacity-70"
+              aria-hidden="true"
+              data-parallax="26"
+              style={{ background: "radial-gradient(circle, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%)" }}
+            />
+            <div className="project-hero-stage pin-stage">
+              <div className="container relative flex min-h-svh flex-col justify-center py-20 sm:py-24">
+                <h1
+                  data-hero-title
+                  data-split="words"
+                  className="display vel-skew text-[clamp(3rem,9vw,8rem)] leading-[0.92] max-w-5xl"
+                >
+                  Work that holds up in the real world.
+                </h1>
+                <div data-hero-rule className="edge-rule my-8 sm:my-10" aria-hidden="true" />
+                <div className="grid grid-cols-12 gap-x-8 gap-y-6 items-end max-w-4xl">
+                  <p
+                    data-hero-el
+                    className="col-span-12 md:col-span-7 text-base sm:text-lg leading-relaxed text-[var(--foreground-muted)]"
+                  >
+                    A few featured projects first, followed by everything else I&apos;ve built.
+                  </p>
+                  <div
+                    data-hero-el
+                    className="col-span-12 md:col-span-5 flex flex-wrap gap-x-6 gap-y-2 text-sm text-[var(--foreground-muted)] md:justify-end"
+                  >
+                    <span>{safeHighlights.length} highlights</span>
+                    <span className="tabular-nums">{totalCount} projects total</span>
+                  </div>
+                </div>
+              </div>
             </div>
-            {activeFilter !== "All" && <button onClick={() => setActiveFilter("All")} className="inline-flex items-center min-h-[44px] py-2 text-label text-[var(--foreground-muted)] hover:text-[var(--accent)] transition-colors">Clear filter</button>}
-          </div>
-          <div className="flex flex-wrap gap-x-8 gap-y-4 border-t border-[var(--border)] pt-5">
-            {Object.entries(safeTagCategories).map(([category, tags]) => {
-              const safeTags = Array.isArray(tags) ? tags : [];
-              if (safeTags.length === 0) return null;
-              const isOpen = openCategories.has(category);
-              const hasActive = safeTags.includes(activeFilter);
-              return (
-                <div key={category} className="min-w-[140px]">
-                  <button onClick={() => toggleCategory(category)} className="flex items-center gap-2 min-h-[44px] py-1.5 text-label text-[var(--foreground-muted)] hover:text-[var(--foreground)] transition-colors mb-1">
-                    <motion.span animate={{ rotate: isOpen ? 90 : 0 }} transition={{ duration: 0.2 }} className="inline-flex">›</motion.span>
-                    {category}
-                    {hasActive && <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />}
-                  </button>
-                  <AnimatePresence initial={false}>
-                    {isOpen && (
-                      <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.25 }} className="overflow-hidden">
-                        <div className="flex flex-wrap gap-x-3 gap-y-1 pb-1">
-                          {safeTags.map((tag) => (
-                            <button key={tag} onClick={() => setActiveFilter(tag)} className={`inline-flex items-center min-h-[44px] py-2 text-[0.78rem] transition-colors underline-offset-4 ${activeFilter === tag ? "text-[var(--accent-strong)] underline decoration-[color-mix(in_srgb,var(--accent)_45%,transparent)]" : "text-[var(--foreground-muted)] hover:text-[var(--foreground)] hover:underline"}`}>{tag}</button>
+          </section>
+
+          {hasProjects ? (
+            <>
+              {/* ===== FEATURED PROJECTS ===== */}
+              {safeHighlights.length > 0 && (
+                <section aria-label="Featured projects" className="pt-12 sm:pt-16 pb-10 sm:pb-16">
+                  {safeHighlights.map((project, index) => {
+                    const reverse = index % 2 === 1;
+                    const tags = Array.isArray(project.tags) ? project.tags : [];
+                    const aspectClass =
+                      project.orientation === "vertical"
+                        ? "aspect-[4/5] sm:aspect-[3/4]"
+                        : "aspect-[16/11] sm:aspect-[16/10]";
+
+                    return (
+                      <article
+                        key={project.id}
+                        id={`highlight-${project.id}`}
+                        aria-labelledby={`highlight-title-${project.id}`}
+                        className="container-grid scroll-mt-24 border-t border-[var(--border)] py-12 sm:py-16 lg:py-20"
+                      >
+                        <div className="grid grid-cols-12 gap-y-8 lg:gap-x-12 items-center">
+                          <div
+                            className={`col-span-12 lg:col-span-7 ${reverse ? "lg:order-2" : "lg:order-1"}`}
+                            data-highlight-media
+                          >
+                            <motion.div
+                              whileHover={reduceMotion ? undefined : { scale: 1.02 }}
+                              transition={{ duration: 0.7, ease }}
+                              className={`relative overflow-hidden bg-[color-mix(in_srgb,var(--surface)_55%,transparent)] ${aspectClass}`}
+                            >
+                              <div data-parallax={reverse ? "20" : "-20"} className="absolute inset-[-8%]">
+                                <Image
+                                  src={project.image}
+                                  alt={project.title}
+                                  fill
+                                  priority={index === 0}
+                                  fetchPriority={index === 0 ? "high" : "auto"}
+                                  className="object-cover"
+                                  sizes="(max-width: 1024px) 100vw, 58vw"
+                                />
+                              </div>
+                              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[color-mix(in_srgb,var(--background)_35%,transparent)] via-transparent to-transparent opacity-60" />
+                            </motion.div>
+                          </div>
+
+                          <div
+                            className={`col-span-12 lg:col-span-5 ${reverse ? "lg:order-1" : "lg:order-2"}`}
+                          >
+                            <p data-from="top" className="text-label text-[var(--foreground-faint)] mb-4">
+                              {project.projectType} · {project.year}
+                            </p>
+                            <h2
+                              id={`highlight-title-${project.id}`}
+                              data-split="words"
+                              data-split-scroll
+                              className="display text-[clamp(2.2rem,4.4vw,3.8rem)] leading-[0.96] tracking-[-0.025em] mb-5"
+                            >
+                              {project.title}
+                            </h2>
+                            <p data-from={reverse ? "left" : "right"} className="text-[var(--foreground-muted)] text-base sm:text-lg leading-relaxed max-w-xl">
+                              {project.description}
+                            </p>
+
+                            {tags.length > 0 && (
+                              <ul
+                                aria-label={`${project.title} stack and tags`}
+                                data-from="bottom"
+                                className="mt-6 flex flex-wrap gap-2"
+                              >
+                                {tags.map((tag) => (
+                                  <li key={tag} className="tag">{tag}</li>
+                                ))}
+                              </ul>
+                            )}
+
+                            <div data-from="bottom" className="mt-8 pt-5 border-t border-[var(--border)] flex flex-wrap items-center gap-x-6 gap-y-3">
+                              {project.demoUrl && (
+                                <motion.a
+                                  href={project.demoUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  whileHover={reduceMotion ? undefined : { x: 4 }}
+                                  className="inline-flex items-center min-h-[44px] text-sm font-semibold tracking-[0.04em] uppercase text-[var(--foreground)] hover:text-[var(--accent-strong)] transition-colors"
+                                >
+                                  Live demo ↗
+                                </motion.a>
+                              )}
+                              {project.githubUrl && (
+                                <motion.a
+                                  href={project.githubUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  whileHover={reduceMotion ? undefined : { x: 4 }}
+                                  className="inline-flex items-center min-h-[44px] text-sm font-semibold tracking-[0.04em] uppercase text-[var(--foreground-muted)] hover:text-[var(--foreground)] transition-colors"
+                                >
+                                  GitHub ↗
+                                </motion.a>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </section>
+              )}
+
+              {/* ===== MORE PROJECTS — table-like rows, two horizontal slides ===== */}
+              {safeArchive.length > 0 && (
+                <section
+                  className={`record-slider${reduceMotion ? " record-slider-static" : ""}`}
+                  aria-label="More projects"
+                >
+                  <div className="record-slider-stage">
+                    <div className="container w-full">
+                      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border)] pb-4 mb-5">
+                        <h2
+                          data-split="words"
+                          data-split-scroll
+                          className="display text-[clamp(2rem,4.4vw,3.6rem)] leading-[0.96] tracking-[-0.02em]"
+                        >
+                          More projects
+                        </h2>
+                        <p className="text-label text-[var(--foreground-faint)]">
+                          {safeArchive.length} projects
+                        </p>
+                      </div>
+                      <div className="record-slider-viewport">
+                        <div className="record-slider-track">
+                          {archiveRows.map((slide, slideIndex) => (
+                            <div className="record-slide" key={slideIndex}>
+                              {slide.map((project) => {
+                                const tags = Array.isArray(project.tags) ? project.tags : [];
+                                const primary = project.demoUrl || project.githubUrl;
+                                return (
+                                  <div
+                                    key={project.id}
+                                    className="record-row record-row-tall"
+                                    role={primary ? "link" : undefined}
+                                    tabIndex={primary ? 0 : undefined}
+                                    onClick={() => {
+                                      if (primary) window.open(primary, "_blank", "noopener,noreferrer");
+                                    }}
+                                    onKeyDown={(e) => {
+                                      if (primary && (e.key === "Enter" || e.key === " ")) {
+                                        e.preventDefault();
+                                        window.open(primary, "_blank", "noopener,noreferrer");
+                                      }
+                                    }}
+                                  >
+                                    <span className="record-row-thumb">
+                                      <Image
+                                        src={project.image}
+                                        alt=""
+                                        fill
+                                        className="object-contain p-1"
+                                        sizes="(max-width: 768px) 20vw, 12vw"
+                                      />
+                                    </span>
+                                    <span className="record-row-main">
+                                      <span className="record-row-title">{project.title}</span>
+                                      <span className="record-row-meta">
+                                        {[project.projectType, project.year ? String(project.year) : null]
+                                          .filter(Boolean)
+                                          .join(" · ")}
+                                      </span>
+                                      {tags.length > 0 && (
+                                        <ul className="record-row-tags">
+                                          {tags.slice(0, 6).map((tag) => (
+                                            <li key={tag}>{tag}</li>
+                                          ))}
+                                        </ul>
+                                      )}
+                                    </span>
+                                    <span
+                                      className="record-row-links"
+                                      onClick={(e) => e.stopPropagation()}
+                                    >
+                                      {project.demoUrl && (
+                                        <a
+                                          href={project.demoUrl}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="link-inline text-sm"
+                                        >
+                                          Live demo ↗
+                                        </a>
+                                      )}
+                                      {project.githubUrl && (
+                                        <a
+                                          href={project.githubUrl}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="link-inline text-sm"
+                                        >
+                                          GitHub ↗
+                                        </a>
+                                      )}
+                                      {primary && (
+                                        <span className="record-row-arrow" aria-hidden="true">↗</span>
+                                      )}
+                                    </span>
+                                  </div>
+                                );
+                              })}
+                            </div>
                           ))}
                         </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      <section className="container-grid pb-16 sm:pb-24">
-        <AnimatePresence mode="wait">
-          {paginated.length > 0 ? (
-            <motion.div key={`${activeFilter}-${currentPage}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }} className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-x-6 gap-y-12 sm:gap-x-8 sm:gap-y-14">
-              {paginated.map((project, i) => (
-                <motion.article key={project.id} initial={{ opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: i * 0.05, ease: [0.16, 1, 0.3, 1] }} className="group cursor-pointer flex flex-col" onClick={() => setSelectedProject(project)}>
-                  <div className={`relative overflow-hidden bg-[color-mix(in_srgb,var(--surface)_55%,transparent)] ${project.orientation === "vertical" ? "aspect-[3/4]" : "aspect-[16/10]"}`}>
-                    <Image src={project.image} alt={project.title} fill className="object-cover transition-transform duration-700 ease-[var(--ease-out)] group-hover:scale-[1.03]" sizes="(max-width:768px) 100vw, (max-width:1280px) 50vw, 33vw" />
-                    <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[color-mix(in_srgb,var(--background)_35%,transparent)] to-transparent opacity-70" />
-                    <div className="absolute top-3 left-3 flex gap-2">
-                      <span className="text-[0.68rem] font-medium tracking-[0.08em] uppercase px-2 py-1 bg-[color-mix(in_srgb,var(--surface-raised)_88%,transparent)] text-[var(--foreground)] backdrop-blur-sm">{project.projectType}</span>
-                    </div>
-                    <div className="absolute top-3 right-3"><span className="text-[0.7rem] font-medium px-2 py-1 bg-[color-mix(in_srgb,var(--background)_55%,transparent)] text-[var(--foreground)] backdrop-blur-sm">{project.year}</span></div>
-                  </div>
-                  <div className="pt-4 sm:pt-5 flex flex-col gap-2.5">
-                    <div className="flex items-start justify-between gap-3">
-                      <h2 className="font-semibold text-[1.15rem] sm:text-[1.25rem] leading-snug tracking-[-0.02em] text-[var(--foreground)] group-hover:text-[var(--accent-strong)] transition-colors">{project.title}</h2>
-                      <span className="shrink-0 text-[var(--foreground-faint)] group-hover:text-[var(--accent)] transition-colors" aria-hidden="true">↗</span>
-                    </div>
-                    <p className="text-sm text-[var(--foreground-muted)] leading-relaxed line-clamp-2">{project.description}</p>
-                    <div className="flex flex-wrap gap-x-2.5 gap-y-1 text-[0.72rem] text-[var(--foreground-faint)]">
-                      {getTags(project).slice(0, 4).map((t) => <span key={t} className={t === activeFilter ? "text-[var(--accent-strong)]" : ""}>{t}</span>)}
-                      {getTags(project).length > 4 && <span>+{getTags(project).length - 4}</span>}
-                    </div>
-                    <div className="mt-1 pt-3 border-t border-[var(--border)] flex flex-wrap items-center gap-x-4 gap-y-1" onClick={(e) => e.stopPropagation()}>
-                      {project.demoUrl && <a href={project.demoUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center min-h-[44px] py-2 text-xs font-semibold tracking-[0.04em] uppercase text-[var(--foreground)] hover:text-[var(--accent-strong)] transition-colors">Live</a>}
-                      {project.githubUrl && <a href={project.githubUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center min-h-[44px] py-2 text-xs font-semibold tracking-[0.04em] uppercase text-[var(--foreground-muted)] hover:text-[var(--foreground)] transition-colors">GitHub</a>}
-                      <button onClick={(e) => { e.stopPropagation(); setSelectedProject(project); }} className="ml-auto inline-flex items-center min-h-[44px] py-2 text-xs font-medium text-[var(--foreground-muted)] hover:text-[var(--accent)] transition-colors">Details</button>
+                      </div>
+                      <div className="record-slider-progress" aria-hidden="true"><span /></div>
                     </div>
                   </div>
-                </motion.article>
-              ))}
-            </motion.div>
-          ) : (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="py-20 text-center border-t border-b border-[var(--border)]">
-              <p className="text-[var(--foreground-muted)] mb-2">
-                {safeProjects.length === 0 ? "No projects to show yet." : <>No projects found for <span className="text-[var(--accent)] font-medium">{activeFilter}</span>.</>}
-              </p>
-              {safeProjects.length > 0 && activeFilter !== "All" && (
-                <button onClick={() => setActiveFilter("All")} className="inline-flex items-center min-h-[44px] text-sm font-medium text-[var(--foreground)] underline underline-offset-4 hover:text-[var(--accent)] transition-colors mt-2">Clear filter</button>
+                </section>
               )}
-            </motion.div>
-          )}
-        </AnimatePresence>
+            </>
+          ) : null}
 
-        {totalPages > 1 && (
-          <div className="flex items-center justify-between mt-12 pt-6 border-t border-[var(--border)] gap-4 flex-wrap">
-            <span className="text-label text-[var(--foreground-faint)]">{(currentPage - 1) * ITEMS_PER_PAGE + 1}–{Math.min(currentPage * ITEMS_PER_PAGE, filtered.length)} of {filtered.length}</span>
-            <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
-              <button onClick={() => setCurrentPage((p) => Math.max(1, p - 1))} disabled={currentPage === 1} aria-label="Previous page" className="inline-flex h-10 w-10 min-h-[44px] min-w-[44px] items-center justify-center text-[var(--foreground-muted)] disabled:opacity-30 hover:text-[var(--foreground)] transition-colors">‹</button>
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                <button key={p} onClick={() => setCurrentPage(p)} aria-label={`Page ${p}`} aria-current={currentPage === p ? "page" : undefined} className={`inline-flex h-10 w-10 min-h-[44px] min-w-[44px] items-center justify-center text-sm font-medium transition-colors border-b ${currentPage === p ? "text-[var(--accent-strong)] border-[var(--accent)]" : "text-[var(--foreground-muted)] border-transparent hover:text-[var(--foreground)]"}`}>{p}</button>
-              ))}
-              <button onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} aria-label="Next page" className="inline-flex h-10 w-10 min-h-[44px] min-w-[44px] items-center justify-center text-[var(--foreground-muted)] disabled:opacity-30 hover:text-[var(--foreground)] transition-colors">›</button>
+
+                    <section className="container-grid pb-6" aria-label="Next steps">
+            <div className="grid grid-cols-12 gap-6 items-end border-t border-[var(--border)] pt-9">
+              <div className="col-span-12 lg:col-span-8">
+                <p className="pull-statement text-[clamp(1.6rem,3.2vw,2.8rem)] max-w-3xl">
+                  What I learned along the way is here too.
+                </p>
+              </div>
+              <div className="col-span-12 lg:col-span-4 flex flex-wrap gap-x-6 gap-y-2 lg:justify-end">
+                <Link href="/certificates" className="explore-link">
+                  See certificates <span className="explore-arrow" aria-hidden="true">↗</span>
+                </Link>
+                <Link href="/experience" className="explore-link">
+                  See my experience <span className="explore-arrow" aria-hidden="true">↗</span>
+                </Link>
+              </div>
             </div>
-          </div>
-        )}
-      </section>
+          </section>
 
-      <AnimatePresence>{selectedProject && <ProjectModal project={selectedProject} onClose={() => setSelectedProject(null)} />}</AnimatePresence>
+<PageFlowFooter currentHref="/project" />
+        </article>
+      </div>
     </div>
   );
 }

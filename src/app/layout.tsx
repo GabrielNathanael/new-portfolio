@@ -3,7 +3,7 @@ import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { display, text, mono } from "./fonts";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
-import { Navbar } from "@/components/layout/Navbar";
+import { ThemeUtility } from "@/components/layout/ThemeUtility";
 import "./globals.css";
 
 const BASE_URL = "https://www.gabrielnathanael.site";
@@ -113,10 +113,10 @@ export default function RootLayout({
           <a className="skip-link" href="#main">
             Skip to content
           </a>
-          <Navbar />
           <main id="main" tabIndex={-1} className="page-shell">
             {children}
           </main>
+          <ThemeUtility />
           <Analytics />
           <SpeedInsights />
         </ThemeProvider>

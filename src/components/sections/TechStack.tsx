@@ -9,10 +9,9 @@ gsap.registerPlugin(ScrollTrigger);
 
 interface TechStackProps {
   variant?: "landing" | "about";
-  sectionNumber?: string;
 }
 
-export function TechStack({ variant = "landing", sectionNumber = "05" }: TechStackProps) {
+export function TechStack({ variant = "landing" }: TechStackProps) {
   const sectionRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -38,10 +37,9 @@ export function TechStack({ variant = "landing", sectionNumber = "05" }: TechSta
       <div className="container-grid">
         <div className="flex items-end justify-between gap-4 mb-8 sm:mb-10 border-b border-[var(--border)] pb-6">
           <div>
-            <p className="kicker mb-3">Stack</p>
+            <p className="kicker mb-3">Tools I use</p>
             <h2 className="display text-[clamp(2rem,4vw,3.2rem)] leading-[0.96]">Tools I build with</h2>
           </div>
-          <span className="text-label text-[var(--foreground-faint)] hidden sm:block">{sectionNumber}</span>
         </div>
 
         <div className={variant === "about" ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-10" : "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-x-8 gap-y-10"}>

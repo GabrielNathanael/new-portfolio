@@ -1,128 +1,427 @@
-﻿"use client";
+"use client";
 
-import { useEffect, useRef } from "react";
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useCallback, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import type { Experience } from "@/lib/contentful/types";
 import { TechStack } from "@/components/sections/TechStack";
-import { StatsSection } from "@/components/sections/StatsSection";
-
-gsap.registerPlugin(ScrollTrigger);
+import { PageFlowFooter } from "@/components/layout/PageFlowFooter";
+import { AtmosphereCanvas } from "@/components/motion/AtmosphereCanvas";
+import {
+  useStoryMotion,
+  type StoryMotionApi,
+} from "@/components/motion/useStoryMotion";
 
 interface Props {
   photo: string | null;
   resume: string | null;
-  totalProjects: number;
-  totalCertificates: number;
-  totalExperiences: number;
-  currentJobs: import("@/lib/contentful/types").Experience[];
+  currentJobs: Experience[];
 }
 
 const values = [
-  { label: "01", title: "Learn by building", body: "The best way to understand something is to build it. Real projects teach what tutorials can't." },
-  { label: "02", title: "Code is communication", body: "Clean, readable code is a form of respect — for the next developer, for future-you, and for the product." },
-  { label: "03", title: "Ship, then iterate", body: "Perfectionism is a trap. I prefer working software in front of real users over a flawless spec in a drawer." },
-  { label: "04", title: "Full stack means ownership", body: "Knowing both ends of the stack means I understand the system as a whole — fewer assumptions, better decisions." },
+  {
+    title: "Learn by building",
+    body: "The best way to understand something is to build it. Real projects teach what tutorials can't.",
+  },
+  {
+    title: "Code is communication",
+    body: "Clean, readable code is a form of respect — for the next developer, for future-you, and for the product.",
+  },
+  {
+    title: "Ship, then iterate",
+    body: "Perfectionism is a trap. I prefer working software in front of real users over a flawless spec in a drawer.",
+  },
+  {
+    title: "Full stack means ownership",
+    body: "Knowing both ends of the stack means I understand the system as a whole — fewer assumptions, better decisions.",
+  },
 ];
 
-export function AboutPageClient({ photo, resume, totalProjects, totalCertificates, totalExperiences, currentJobs }: Props) {
-  const pageRef = useRef<HTMLDivElement>(null);
+const ease = [0.16, 1, 0.3, 1] as const;
 
-  useEffect(() => {
-    const ctx = gsap.context(() => {
-      gsap.fromTo(".about-reveal", { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: 0.8, stagger: 0.08, ease: "power3.out" });
-      gsap.fromTo(".about-card", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.7, stagger: 0.08, ease: "power3.out", scrollTrigger: { trigger: ".about-body", start: "top 78%", once: true } });
-      gsap.fromTo(".value-card", { opacity: 0, y: 22 }, { opacity: 1, y: 0, duration: 0.7, stagger: 0.08, ease: "power3.out", scrollTrigger: { trigger: ".values-section", start: "top 80%", once: true } });
-    }, pageRef);
-    return () => ctx.revert();
+function formatPeriod(job: Experience): string {
+  const parse = (value: string | null | undefined) => {
+    if (!value) return null;
+    const [year, month] = value.split("-");
+    if (!year) return null;
+    const names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const idx = month ? parseInt(month, 10) - 1 : -1;
+    return idx >= 0 && idx < 12 ? `${names[idx]} ${year}` : year;
+  };
+  const start = parse(job.startDate);
+  const end = job.iscurrent ? "Present" : parse(job.endDate);
+  if (start && end) return `${start} — ${end}`;
+  return start || end || "";
+}
+
+export function AboutPageClient({ photo, resume, currentJobs }: Props) {
+  const pageRef = useRef<HTMLDivElement>(null);
+  const prefersReducedMotion = useReducedMotion();
+  const reduceMotion = !!prefersReducedMotion;
+  const [openPrinciple, setOpenPrinciple] = useState<number | null>(0);
+
+  const setupHero = useCallback((api: StoryMotionApi) => {
+    const { gsap, q, reduce, simplify } = api;
+    const stage = q(".about-hero-stage")[0];
+    if (!stage || reduce || simplify) return;
+
+    const words = q("[data-hero-title] .word");
+    const layers = q(".about-hero [data-hero-el]");
+    const rule = q("[data-hero-rule]");
+    const plates = q(".portrait-plate");
+
+    // Readable on load: a short, non-scrubbed entrance — never hidden by scroll.
+    const intro = gsap.timeline({ defaults: { ease: "power3.out" } });
+    if (words.length) {
+      intro.from(words, {
+        yPercent: 110, opacity: 0, filter: "blur(12px)",
+        stagger: 0.014, duration: 0.8,
+      }, 0);
+    }
+    if (layers.length) intro.from(layers, { y: 28, opacity: 0, stagger: 0.07, duration: 0.7 }, 0.08);
+    if (rule.length) {
+      intro.fromTo(rule, { scaleX: 0, transformOrigin: "left center" }, { scaleX: 1, duration: 0.8 }, 0.12);
+    }
+    if (plates.length) {
+      intro.fromTo(
+        plates,
+        { opacity: 0, y: 40, clipPath: "inset(12% 0% 12% 0% round 18px)" },
+        { opacity: 1, y: 0, clipPath: "inset(0% 0% 0% 0% round 18px)", stagger: 0.08, duration: 0.85 },
+        0.1
+      );
+    }
+
   }, []);
 
-  const fallbackPhoto = "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=600&q=80";
+  useStoryMotion(pageRef, setupHero);
+
+  const fallbackPhoto =
+    "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=900&q=80";
 
   return (
-    <div ref={pageRef} className="page-offset">
-      <section className="container-grid pt-8 pb-10 sm:pt-12 sm:pb-14">
-        <div className="grid grid-cols-12 gap-6 items-end border-b border-[var(--border)] pb-8 sm:pb-10">
-          <div className="col-span-12 lg:col-span-8">
-            <h1 className="about-reveal display text-[clamp(2.8rem,7vw,6rem)] leading-[0.96]">
-              The person <span className="text-[var(--accent-strong)]">behind</span><br />the work.
-            </h1>
-          </div>
-          <p className="about-reveal col-span-12 lg:col-span-4 text-[var(--foreground-muted)] text-lg leading-relaxed lg:pb-1">
-            Software engineer focused on building clear, reliable digital products end to end.
-          </p>
-        </div>
-      </section>
+    <div className="story-root">
+      <AtmosphereCanvas />
+      <div ref={pageRef} className="page-story page-offset">
+        <article aria-label="About Gabriel Nathanael Purba">
+          {/* Identity hero */}
+          <section data-page-hero className="about-hero relative overflow-hidden">
+            <div className="about-hero-stage pin-stage">
+              <div className="container relative flex min-h-svh flex-col justify-center py-20 sm:py-24">
+                <div className="grid grid-cols-12 gap-8 lg:gap-12 items-center">
+                  <div className="col-span-12 lg:col-span-7">
+                    <h1
+                      data-hero-title
+                      data-split="words"
+                      className="display vel-skew text-[clamp(2.8rem,8.4vw,7.4rem)] leading-[0.93] max-w-4xl"
+                    >
+                      About me.
+                    </h1>
+                    <div data-hero-rule className="edge-rule my-7 sm:my-9" aria-hidden="true" />
+                    <p
+                      data-hero-el
+                      className="max-w-xl text-base sm:text-lg leading-relaxed text-[var(--foreground-muted)]"
+                    >
+                      I&apos;m Gabriel Nathanael Purba — a software engineer focused on building
+                      clear, reliable digital products end to end.
+                    </p>
+                    <motion.div
+                      data-hero-el
+                      initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.7, delay: 0.25 }}
+                      className="mt-7 inline-flex items-center gap-2.5"
+                    >
+                      <span className="relative flex h-2 w-2" aria-hidden="true">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[var(--accent)] opacity-45" />
+                        <span className="relative inline-flex rounded-full h-2 w-2 bg-[var(--accent)]" />
+                      </span>
+                      <span className="text-sm text-[var(--foreground-muted)]">Open to opportunities</span>
+                    </motion.div>
+                    <motion.div
+                      data-hero-el
+                      initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.7, delay: 0.38 }}
+                      className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm"
+                    >
+                      <Link href="/experience" className="explore-link">
+                        See my experience <span className="explore-arrow" aria-hidden="true">↗</span>
+                      </Link>
+                    </motion.div>
+                  </div>
 
-      <section className="about-body container-grid section-padding pt-6 sm:pt-8">
-        <div className="grid grid-cols-12 gap-8 lg:gap-12 items-start">
-          <div className="about-card col-span-12 lg:col-span-4 flex flex-col gap-4">
-            <div className="relative overflow-hidden aspect-[3/4] bg-[var(--surface)]">
-              <Image src={photo ?? fallbackPhoto} alt="Gabriel Nathanael Purba" fill className="object-cover object-top" sizes="(max-width: 1024px) 100vw, 33vw" />
-            </div>
-            <div className="flex items-center gap-2.5 pt-1">
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[var(--accent)] opacity-50" />
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[var(--accent)]" />
-              </span>
-              <span className="text-sm text-[var(--foreground-muted)]">Available for opportunities</span>
-            </div>
-          </div>
-
-          <div className="about-card col-span-12 lg:col-span-8 flex flex-col">
-            <div className="pb-8 sm:pb-10">
-              <h2 className="display text-[clamp(1.8rem,3vw,2.6rem)] leading-[0.95] mb-5">Hi, I&apos;m Gabriel.</h2>
-              <div className="space-y-4 text-[var(--foreground-muted)] leading-relaxed text-base sm:text-lg max-w-3xl">
-                <p>I&apos;m a Software Engineer with <span className="text-[var(--foreground)] font-medium">1+ year</span> of experience building software and digital products, and a Computer Science graduate from Universitas Pendidikan Ganesha.</p>
-                <p>I work across the stack using <span className="text-[var(--foreground)] font-medium">Next.js</span> and <span className="text-[var(--foreground)] font-medium">Laravel</span> as my primary frameworks — from database design and APIs to building modern, performant interfaces. I enjoy owning the entire flow of a feature, end to end.</p>
-                <p>I also integrate <span className="text-[var(--foreground)] font-medium">AI</span> into applications, and outside of work I explore cloud and DevOps fundamentals through hands-on projects with AWS and GCP.</p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-6 border-t border-b border-[var(--border)] py-6 sm:py-8">
-              {[
-                { label: "GPA", value: "3.89" },
-                { label: "Experience", value: "1+ year" },
-                { label: "Status", value: "Open to work" },
-              ].map((item) => (
-                <div key={item.label}>
-                  <p className="text-label text-[var(--foreground-faint)] mb-2">{item.label}</p>
-                  <p className="text-base sm:text-lg font-medium tracking-[-0.01em] text-[var(--foreground)]">{item.value}</p>
+                  <div className="col-span-12 lg:col-span-5">
+                    <figure data-hero-el className="about-hero-portrait relative">
+                      <div className="relative">
+                        <div
+                          className="portrait-plate portrait-plate-back absolute -left-4 -top-4 h-full w-full border border-[var(--border-strong)] sm:-left-5 sm:-top-5"
+                          aria-hidden="true"
+                        />
+                        <div className="portrait-plate portrait-plate-main relative aspect-[4/5] overflow-hidden bg-[var(--surface)] sm:aspect-[3/4] lg:aspect-[4/5]">
+                          <motion.div
+                            className="absolute inset-0"
+                            whileHover={reduceMotion ? undefined : { scale: 1.06 }}
+                            transition={{ duration: 0.9, ease }}
+                          >
+                            <Image
+                              src={photo ?? fallbackPhoto}
+                              alt="Portrait of Gabriel Nathanael Purba"
+                              fill
+                              priority
+                              sizes="(max-width: 1024px) 100vw, 40vw"
+                              className="object-cover object-top"
+                            />
+                          </motion.div>
+                          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[color-mix(in_srgb,var(--background)_50%,transparent)] via-transparent to-transparent" />
+                        </div>
+                      </div>
+                      <figcaption className="mt-5 flex items-center justify-between gap-4 text-sm text-[var(--foreground-muted)]">
+                        <span>Gabriel Nathanael Purba</span>
+                        <span className="font-mono text-xs tracking-[0.1em] uppercase text-[var(--foreground-faint)]">
+                          Software Engineer
+                        </span>
+                      </figcaption>
+                    </figure>
+                  </div>
                 </div>
-              ))}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-4 sm:gap-5 pt-7 sm:pt-8">
-              <Link href="/contact" className="btn btn-accent">Get in touch</Link>
-              {resume && <a href={resume} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">View resume</a>}
-              <Link href="/project" className="link-inline inline-flex items-center min-h-[44px]">See my projects</Link>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <StatsSection totalProjects={totalProjects} totalCertificates={totalCertificates} totalExperiences={totalExperiences} currentJobs={currentJobs} />
-
-      <TechStack variant="about" sectionNumber="Stack" />
-
-      <section className="values-section container-grid section-padding pt-4 pb-16 sm:pb-24">
-        <div className="mb-8 sm:mb-10">
-          <p className="kicker mb-3">Philosophy</p>
-          <h2 className="display text-[clamp(2rem,4vw,3.2rem)] leading-[0.96]">How I think about work</h2>
-        </div>
-        <div className="border-t border-[var(--border)]">
-          {values.map((v) => (
-            <div key={v.label} className="value-card grid grid-cols-12 gap-4 sm:gap-6 border-b border-[var(--border)] py-6 sm:py-8">
-              <p className="col-span-12 sm:col-span-2 text-label text-[var(--accent-strong)] sm:pt-1">{v.label}</p>
-              <div className="col-span-12 sm:col-span-10">
-                <h3 className="text-xl sm:text-2xl font-semibold tracking-[-0.02em] text-[var(--foreground)] mb-2">{v.title}</h3>
-                <p className="text-[var(--foreground-muted)] leading-relaxed max-w-3xl">{v.body}</p>
               </div>
             </div>
-          ))}
-        </div>
-      </section>
+          </section>
+
+          {/* Introduction */}
+          <section className="container-grid py-14 sm:py-20" aria-labelledby="portrait-heading">
+            <div className="grid grid-cols-12 gap-8 lg:gap-12 items-start">
+              <div className="col-span-12 lg:col-span-4">
+                <h2
+                  id="portrait-heading"
+                  data-split="words"
+                  data-split-scroll
+                  className="display text-[clamp(2rem,4vw,3.2rem)] leading-[1.02] max-w-md"
+                >
+                  A builder at the intersection of product, interface, and system.
+                </h2>
+                <div className="fx-line mt-6 max-w-xs" />
+              </div>
+
+              <div className="col-span-12 lg:col-span-8 flex flex-col gap-6">
+                <p data-from="right" className="text-lg sm:text-xl leading-relaxed text-[var(--foreground)] max-w-2xl">
+                  I&apos;m a Software Engineer with{" "}
+                  <span className="text-[var(--accent-strong)]">1+ year</span>{" "}
+                  of experience building software and digital products, and a Computer
+                  Science graduate from Universitas Pendidikan Ganesha.
+                </p>
+                <p data-from="right" className="text-base sm:text-lg leading-relaxed text-[var(--foreground-muted)] max-w-2xl">
+                  I work across the stack using{" "}
+                  <span className="text-[var(--foreground)] font-medium">Next.js</span>{" "}
+                  and{" "}
+                  <span className="text-[var(--foreground)] font-medium">Laravel</span>{" "}
+                  as my primary frameworks — from database design and APIs to building
+                  modern, performant interfaces. I enjoy owning the entire flow of a
+                  feature, end to end.
+                </p>
+                <p data-from="right" className="text-base sm:text-lg leading-relaxed text-[var(--foreground-muted)] max-w-2xl">
+                  I also integrate{" "}
+                  <span className="text-[var(--foreground)] font-medium">AI</span> into
+                  applications, and outside of work I explore cloud and DevOps
+                  fundamentals through hands-on projects with AWS and GCP.
+                </p>
+
+                {currentJobs.length > 0 && (
+                  <section aria-labelledby="now-heading" className="mt-6 border-t border-[var(--border)] pt-7">
+                    <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2 mb-5">
+                      <p id="now-heading" className="kicker">Now</p>
+                      <p className="text-sm text-[var(--foreground-muted)]">
+                        Roles I&apos;m currently in
+                      </p>
+                    </div>
+                    <ul className="flex flex-col">
+                      {currentJobs.map((job) => (
+                        <motion.li
+                          key={job.id}
+                          data-from="left"
+                          data-clip="left"
+                          whileHover={reduceMotion ? undefined : { x: 8 }}
+                          transition={{ duration: 0.35 }}
+                          className="grid grid-cols-12 gap-x-4 gap-y-1 py-4 border-b border-[var(--border)] first:pt-0 last:border-b-0 last:pb-0"
+                        >
+                          <p className="col-span-12 sm:col-span-4 text-sm text-[var(--foreground-muted)] sm:pt-0.5">
+                            {formatPeriod(job)}
+                          </p>
+                          <div className="col-span-12 sm:col-span-8">
+                            <p className="text-base sm:text-lg font-medium tracking-[-0.01em] text-[var(--foreground)]">
+                              {job.position}
+                              <span className="text-[var(--foreground-muted)] font-normal"> at </span>
+                              {job.company}
+                            </p>
+                            {(job.location || job.employmentType) && (
+                              <p className="text-sm text-[var(--foreground-muted)] mt-1">
+                                {[job.employmentType, job.location].filter(Boolean).join(" · ")}
+                              </p>
+                            )}
+                            {job.website ? (
+                              <a
+                                href={job.website}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="explore-link mt-2"
+                              >
+                                Company site <span className="explore-arrow" aria-hidden="true">↗</span>
+                              </a>
+                            ) : null}
+                          </div>
+                        </motion.li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+
+                {resume && (
+                  <div data-from="bottom" className="pt-2">
+                    <a
+                      href={resume}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="link-inline inline-flex items-center min-h-[44px]"
+                    >
+                      View resume ↗
+                    </a>
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* Approach */}
+          <section className="relative overflow-hidden border-y border-[var(--border)] py-20 sm:py-28" aria-label="My approach">
+            <div
+              className="pointer-events-none absolute -left-[8%] top-[-10%] h-[42vh] w-[42vw] rounded-full blur-3xl opacity-70"
+              aria-hidden="true"
+              data-parallax="26"
+              style={{ background: "radial-gradient(circle, color-mix(in srgb, var(--warm) 13%, transparent), transparent 70%)" }}
+            />
+            <div className="container-grid relative">
+              <p
+                data-split="words"
+                data-split-scroll
+                className="pull-statement text-[clamp(2rem,5.4vw,4.6rem)] max-w-5xl"
+              >
+                Build it, understand it, make it simpler.
+              </p>
+              <div className="edge-rule mt-9 max-w-sm" />
+            </div>
+          </section>
+
+          {/* ===== TOOLS ===== */}
+          <div className="pt-14 sm:pt-16" aria-label="Tools and stack">
+            <TechStack variant="about" />
+          </div>
+
+          {/* Principles */}
+          <section
+            className="container-grid py-14 sm:py-20"
+            aria-labelledby="philosophy-heading"
+          >
+            <div className="grid grid-cols-12 gap-6 mb-10 items-end">
+              <div className="col-span-12 lg:col-span-6">
+                <p data-from="left" className="kicker mb-3">Principles</p>
+                <h2
+                  id="philosophy-heading"
+                  data-split="words"
+                  data-split-scroll
+                  className="display text-[clamp(2rem,4vw,3.2rem)] leading-[1.02]"
+                >
+                  How I think about work
+                </h2>
+              </div>
+              <p
+                data-from="right"
+                className="col-span-12 lg:col-span-6 text-[var(--foreground-muted)] text-base sm:text-lg leading-relaxed max-w-2xl lg:justify-self-end"
+              >
+                A few principles that shape how I learn, build, and ship — kept simple,
+                practiced often, and refined through real projects.
+              </p>
+            </div>
+
+            <div className="border-t border-[var(--border)]">
+              {values.map((v, i) => {
+                const open = openPrinciple === i;
+                return (
+                  <motion.div
+                    key={v.title}
+                    data-from={i % 2 === 0 ? "left" : "right"}
+                    className="border-b border-[var(--border)]"
+                  >
+                    <motion.button
+                      type="button"
+                      onClick={() => setOpenPrinciple(open ? null : i)}
+                      aria-expanded={open}
+                      aria-controls={`principle-${i}`}
+                      whileHover={reduceMotion ? undefined : { x: 8 }}
+                      transition={{ duration: 0.35 }}
+                      className="grid grid-cols-12 gap-4 sm:gap-8 w-full text-left py-6 sm:py-8 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                    >
+                      <span className="col-span-12 flex items-start justify-between gap-4">
+                        <span className="text-xl sm:text-2xl font-semibold tracking-[-0.02em] text-[var(--foreground)]">
+                          {v.title}
+                        </span>
+                        <motion.span
+                          aria-hidden="true"
+                          animate={{ rotate: open ? 45 : 0 }}
+                          transition={{ duration: 0.35, ease }}
+                          className="mt-1 inline-block text-xl text-[var(--foreground-faint)]"
+                        >
+                          +
+                        </motion.span>
+                      </span>
+                    </motion.button>
+                    <AnimatePresence initial={false}>
+                      {open ? (
+                        <motion.div
+                          key="body"
+                          id={`principle-${i}`}
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: "auto", opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={{ duration: 0.4, ease }}
+                          className="overflow-hidden"
+                        >
+                          <div className="grid grid-cols-12 gap-4 sm:gap-8 pb-7">
+                            <p className="col-span-12 text-[var(--foreground-muted)] leading-relaxed max-w-3xl text-base sm:text-lg">
+                              {v.body}
+                            </p>
+                          </div>
+                        </motion.div>
+                      ) : null}
+                    </AnimatePresence>
+                  </motion.div>
+                );
+              })}
+            </div>
+          </section>
+
+
+                    <section className="container-grid pb-6" aria-label="Next steps">
+            <div className="grid grid-cols-12 gap-6 items-end border-t border-[var(--border)] pt-9">
+              <div className="col-span-12 lg:col-span-8">
+                <p className="pull-statement text-[clamp(1.6rem,3.2vw,2.8rem)] max-w-3xl">
+                  Where this goes next.
+                </p>
+              </div>
+              <div className="col-span-12 lg:col-span-4 flex flex-wrap gap-x-6 gap-y-2 lg:justify-end">
+                <Link href="/experience" className="explore-link">
+                  See my experience <span className="explore-arrow" aria-hidden="true">↗</span>
+                </Link>
+                <Link href="/project" className="explore-link">
+                  Explore projects <span className="explore-arrow" aria-hidden="true">↗</span>
+                </Link>
+              </div>
+            </div>
+          </section>
+
+<PageFlowFooter currentHref="/about" />
+        </article>
+      </div>
     </div>
   );
 }

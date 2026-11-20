@@ -1,6 +1,6 @@
-﻿"use client";
+"use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useTheme } from "next-themes";
@@ -28,7 +28,7 @@ function formatPeriod(exp?: Experience) {
   if (!exp) return "";
   const start = exp.startDate ? new Date(exp.startDate).getFullYear() : "";
   const end = exp.iscurrent ? "Present" : exp.endDate ? new Date(exp.endDate).getFullYear() : "";
-  if (start && end) return `${start} — ${end}`;
+  if (start && end) return `${start} � ${end}`;
   return String(start || end || "");
 }
 
@@ -206,82 +206,10 @@ function initAtmosphere(canvas: HTMLCanvasElement, reduceMotion: boolean, isDark
 export default function HomeExperience({ projects, experiences, certificates, profile, totals }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const themeBtnRef = useRef<HTMLButtonElement>(null);
-  const mobileThemeBtnRef = useRef<HTMLButtonElement>(null);
   const atmosphereRef = useRef<ReturnType<typeof initAtmosphere> | null>(null);
-  const { theme, setTheme, resolvedTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-  const [railOpen, setRailOpen] = useState(false);
-  const navIconCls = "w-[18px] h-[18px]";
-  const homeIcon = <svg className={navIconCls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3 3 10v10h6v-6h6v6h6V10L12 3Z"/></svg>;
-  const navLinks = [
-    { href: "/project", label: "Project", icon: <svg className={navIconCls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 12 10 5 10-5"/><path d="m2 17 10 5 10-5"/></svg> },
-    { href: "/experience", label: "Experience", icon: <svg className={navIconCls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg> },
-    { href: "/certificates", label: "Certificates", icon: <svg className={navIconCls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.4 6 .9-4.35 4.2 1.03 6L12 16.8l-5.38 2.8 1.03-6L3.3 9.3l6-.9L12 3Z"/></svg> },
-    { href: "/about", label: "About", icon: <svg className={navIconCls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.25"/><path d="M5 19.5c0-3.3 3.1-5.5 7-5.5s7 2.2 7 5.5"/></svg> },
-    { href: "/contact", label: "Contact", icon: <svg className={navIconCls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 3 9.5 14.5"/><path d="M21 3 14.5 21l-5-6.5L3 9.5 21 3Z"/></svg> },
-  ];
+  const { theme, resolvedTheme } = useTheme();
 
-  useEffect(() => setMounted(true), []);
 
-  useEffect(() => {
-    const root = document.documentElement;
-    const apply = () => {
-      if (window.innerWidth >= 768 && railOpen) {
-        root.style.setProperty("--nav-rail-width", "14rem");
-      } else {
-        root.style.removeProperty("--nav-rail-width");
-      }
-    };
-    apply();
-    window.addEventListener("resize", apply);
-    return () => {
-      window.removeEventListener("resize", apply);
-      root.style.removeProperty("--nav-rail-width");
-    };
-  }, [railOpen]);
-
-  useEffect(() => {
-    if (!railOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setRailOpen(false);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [railOpen]);
-
-  const toggleTheme = useCallback(async (ref?: React.RefObject<HTMLButtonElement | null>) => {
-    const next = (resolvedTheme || theme) === "dark" ? "light" : "dark";
-    const origin = (ref?.current ?? themeBtnRef.current);
-    if (!document.startViewTransition || !origin) {
-      setTheme(next);
-      return;
-    }
-    const { top, left, width, height } = origin.getBoundingClientRect();
-    const x = left + width / 2;
-    const y = top + height / 2;
-    const maxRadius = Math.hypot(
-      Math.max(x, window.innerWidth - x),
-      Math.max(y, window.innerHeight - y)
-    );
-    const transition = document.startViewTransition(() => {
-      setTheme(next);
-    });
-    await transition.ready;
-    document.documentElement.animate(
-      {
-        clipPath: [
-          `circle(0px at ${x}px ${y}px)`,
-          `circle(${maxRadius}px at ${x}px ${y}px)`,
-        ],
-      },
-      {
-        duration: 500,
-        easing: "ease-in-out",
-        pseudoElement: "::view-transition-new(root)",
-      }
-    );
-  }, [resolvedTheme, theme, setTheme]);
 
   const projectItems = useMemo(() => projects.slice(0, 2), [projects]);
   const certItems = useMemo(() => certificates.slice(0, 2), [certificates]);
@@ -399,7 +327,6 @@ export default function HomeExperience({ projects, experiences, certificates, pr
           gsap.set(q(".hero-side"), { x: 90, opacity: 0, clipPath: "inset(0% 0% 0% 100% round 22px)" });
           gsap.set(q(".hero-kicker"), { y: -24, opacity: 0 });
           gsap.set(q(".scroll-cue"), { opacity: 1, y: 0 });
-          gsap.set(q(".site-nav-rail"), { opacity: 0, x: -20 });
 
           const titleLines = q(".hero-title .line");
           const titleWords = q(".hero-title .word");
@@ -414,7 +341,6 @@ export default function HomeExperience({ projects, experiences, certificates, pr
           // scroll-scrubbed reveal: comes into view on scroll, then drifts/transitions
           heroTl
             .to(q(".scroll-cue"), { opacity: 0, y: 14, duration: 0.12 }, 0.08)
-            .to(q(".site-nav-rail"), { opacity: 1, x: 0, duration: 0.2 }, 0.06)
             .to(q(".hero-bg-wash"), { opacity: 0.72, scale: 1, duration: 0.35 }, 0)
             .to(q(".hero-band-left"), { xPercent: 0, opacity: 0.5, duration: 0.28 }, 0.02)
             .to(q(".hero-band-right"), { xPercent: 0, opacity: 0.5, duration: 0.28 }, 0.04)
@@ -538,142 +464,13 @@ export default function HomeExperience({ projects, experiences, certificates, pr
   }, []);
 
   useEffect(() => {
-    if (!mounted) return;
     atmosphereRef.current?.setDark((resolvedTheme || theme) === "dark");
-  }, [mounted, resolvedTheme, theme]);
+  }, [resolvedTheme, theme]);
 
   return (
     <div ref={rootRef} className="site-shell text-[var(--foreground)]">
       <canvas ref={canvasRef} className="atmo-canvas" aria-hidden="true" />
 
-      {/* Desktop navigation */}
-      {!railOpen && (
-        <button
-          type="button"
-          onClick={() => setRailOpen(true)}
-          aria-label="Open navigation"
-          className="hidden md:inline-flex fixed left-4 top-4 z-50 h-11 w-11 items-center justify-center rounded-xl border border-[var(--border)] bg-[color-mix(in_srgb,var(--surface-raised)_82%,transparent)] backdrop-blur-xl text-[var(--foreground)] hover:border-[color-mix(in_srgb,var(--accent)_35%,var(--border))] hover:text-[var(--accent)] shadow-[0_8px_24px_rgb(var(--shadow-color)/0.08)] transition-colors duration-200"
-        >
-          <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-        </button>
-      )}
-      {railOpen && (
-        <aside
-          data-nav-rail
-          className="site-nav site-nav-rail hidden md:flex fixed left-0 top-0 bottom-0 z-50 w-[14rem] flex-col justify-between border-r border-[var(--border)] bg-[color-mix(in_srgb,var(--background)_84%,transparent)] backdrop-blur-xl py-5 px-3 shadow-[0_20px_50px_rgb(var(--shadow-color)/0.12)]"
-        >
-          <div className="flex flex-col gap-2 w-full">
-            <div className="flex items-center justify-between gap-2 px-1">
-              <Link
-                href="/"
-                className="group/home flex items-center gap-3 h-10 rounded-xl px-2 no-underline text-[var(--foreground-muted)] hover:text-[var(--foreground)] hover:bg-[color-mix(in_srgb,var(--surface-raised)_92%,transparent)] transition-colors duration-200 min-w-0"
-                aria-label="Home"
-                onClick={(e) => { e.preventDefault(); setRailOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); }}
-              >
-                <span className="flex h-5 w-5 items-center justify-center shrink-0 text-[var(--foreground-faint)] group-hover/home:text-[var(--accent-strong)] transition-colors duration-200">
-                  {homeIcon}
-                </span>
-                <span className="text-[0.72rem] font-medium tracking-[0.06em] text-[var(--foreground)] truncate">Gabriel Nathanael</span>
-              </Link>
-              <button
-                type="button"
-                onClick={() => setRailOpen(false)}
-                aria-label="Close navigation"
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--foreground-muted)] hover:text-[var(--foreground)] hover:bg-[color-mix(in_srgb,var(--surface-raised)_92%,transparent)] transition-colors duration-200"
-              >
-                <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-              </button>
-            </div>
-          </div>
-
-          <nav aria-label="Primary" className="flex-1 flex items-center py-6 w-full">
-            <ol className="flex flex-col gap-2 list-none m-0 p-0 w-full">
-              {navLinks.map((link) => (
-                <li key={link.href} className="w-full">
-                  <Link
-                    href={link.href}
-                    onClick={() => setRailOpen(false)}
-                    className="group/link relative flex items-center h-10 w-full gap-3 rounded-xl px-3 no-underline transition-all duration-200 text-[var(--foreground-muted)] hover:text-[var(--foreground)] hover:bg-[color-mix(in_srgb,var(--surface-raised)_92%,transparent)]"
-                  >
-                    <span className="flex h-5 w-5 items-center justify-center shrink-0 text-[var(--foreground-faint)] group-hover/link:text-[var(--accent-strong)] transition-colors duration-200">
-                      {link.icon}
-                    </span>
-                    <span className="text-[0.78rem] font-medium tracking-[0.1em] uppercase whitespace-nowrap">{link.label}</span>
-                  </Link>
-                </li>
-              ))}
-            </ol>
-          </nav>
-
-          <div className="flex flex-col gap-2 w-full">
-            {mounted && (
-              <button
-                ref={themeBtnRef}
-                onClick={() => toggleTheme(themeBtnRef)}
-                aria-label="Toggle theme"
-                className="relative flex items-center h-10 w-full gap-3 rounded-xl border border-[var(--border)] bg-[color-mix(in_srgb,var(--surface-raised)_55%,transparent)] px-3 text-[var(--foreground)] hover:border-[color-mix(in_srgb,var(--accent)_35%,var(--border))] hover:text-[var(--accent)] transition-colors duration-200"
-              >
-                <span className="flex h-5 w-5 items-center justify-center shrink-0">
-                  {(resolvedTheme || theme) === "dark" ? (
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M4.93 4.93l1.77 1.77M17.3 17.3l1.77 1.77M2 12h2.5M19.5 12H22M4.93 19.07l1.77-1.77M17.3 6.7l1.77-1.77"/></svg>
-                  ) : (
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3c.2 0 .4 0 .6.02A7 7 0 0 0 21 12.2c0 .2 0 .4 0 .59Z"/></svg>
-                  )}
-                </span>
-                <span className="text-[0.78rem] font-medium tracking-[0.08em] uppercase whitespace-nowrap">Theme</span>
-              </button>
-            )}
-          </div>
-        </aside>
-      )}
-
-      {/* Mobile dock */}
-      <nav
-        aria-label="Mobile navigation"
-        className="site-nav-mobile md:hidden fixed inset-x-0 bottom-0 z-50 flex justify-center px-3 pointer-events-none"
-        style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))" }}
-      >
-        <div className="pointer-events-auto flex w-full max-w-[26rem] items-center gap-1 rounded-[1.75rem] border border-[var(--border)] bg-[color-mix(in_srgb,var(--surface-raised)_88%,transparent)] backdrop-blur-xl p-1.5 shadow-[0_12px_40px_rgb(var(--shadow-color)/0.14)] [transform:translateZ(0)]">
-          <ol className="flex flex-1 items-center gap-0.5 list-none m-0 p-0 min-w-0">
-            <li className="flex-1 min-w-0">
-              <button
-                type="button"
-                onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-                aria-label="Home"
-                className="relative flex h-11 w-full items-center justify-center rounded-2xl text-[var(--accent)] bg-[color-mix(in_srgb,var(--accent-subtle)_45%,transparent)] transition-all duration-200"
-              >
-                <span className="flex h-5 w-5 items-center justify-center">{homeIcon}</span>
-                <span className="absolute bottom-1.5 h-1 w-1 rounded-full bg-[var(--accent)]" aria-hidden="true" />
-              </button>
-            </li>
-            {navLinks.map((link) => (
-              <li key={link.href} className="flex-1 min-w-0">
-                <Link
-                  href={link.href}
-                  aria-label={link.label}
-                  className="relative flex h-11 w-full items-center justify-center rounded-2xl no-underline text-[var(--foreground-muted)] hover:text-[var(--foreground)] hover:bg-[color-mix(in_srgb,var(--surface)_55%,transparent)] transition-all duration-200"
-                >
-                  <span className="flex h-5 w-5 items-center justify-center">{link.icon}</span>
-                </Link>
-              </li>
-            ))}
-          </ol>
-          {mounted && (
-            <button
-              ref={mobileThemeBtnRef}
-              onClick={() => toggleTheme(mobileThemeBtnRef)}
-              aria-label="Toggle theme"
-              className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-transparent text-[var(--foreground-muted)] hover:text-[var(--foreground)] hover:bg-[color-mix(in_srgb,var(--surface)_55%,transparent)] transition-colors duration-200"
-            >
-              {(resolvedTheme || theme) === "dark" ? (
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M4.93 4.93l1.77 1.77M17.3 17.3l1.77 1.77M2 12h2.5M19.5 12H22M4.93 19.07l1.77-1.77M17.3 6.7l1.77-1.77"/></svg>
-              ) : (
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3c.2 0 .4 0 .6.02A7 7 0 0 0 21 12.2c0 .2 0 .4 0 .59Z"/></svg>
-              )}
-            </button>
-          )}
-        </div>
-      </nav>
       <div id="top" aria-hidden="true" />
 
       {/* ===== HERO / APERTURE (pinned signature) ===== */}
@@ -700,8 +497,14 @@ export default function HomeExperience({ projects, experiences, certificates, pr
 
                   <div className="hero-meta mt-4 sm:mt-6 max-w-xl">
                     <p className="text-[clamp(1rem,1.5vw,1.35rem)] leading-relaxed text-[var(--foreground-muted)]">
-                      Software engineer building <span className="text-[var(--foreground)] font-medium">thoughtful digital products</span> —
+                      Software engineer building <span className="text-[var(--foreground)] font-medium">thoughtful digital products</span> �
                       from clear interfaces to reliable systems, including AI-powered experiences.
+                    </p>
+                    <p className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-[var(--foreground-muted)]">
+                      <span className="beat-index">Curious who?</span>
+                      <Link href="/about" className="explore-link">
+                        Meet the person <span className="explore-arrow" aria-hidden="true">↗</span>
+                      </Link>
                     </p>
                   </div>
 
@@ -713,14 +516,20 @@ export default function HomeExperience({ projects, experiences, certificates, pr
 
                 <div className="col-span-12 lg:col-span-5 lg:pb-4">
                   <div className="hero-side glass p-4 sm:p-6 lg:p-7 vel-shift">
-                    <p className="kicker mb-2 sm:mb-3">Currently</p>
+                    <p className="kicker mb-2 sm:mb-3">Now</p>
                     <p className="display text-[clamp(1.45rem,5.2vw,2.5rem)] leading-[1.05]">
                       {current?.position || "Software Engineer"}
                     </p>
                     <p className="mt-1.5 sm:mt-2 text-sm sm:text-base text-[var(--foreground-muted)]">
-                      {current ? `${current.company}${current.location ? ` · ${current.location}` : ""}` : "Building digital products end to end"}
+                      {current ? `${current.company}${current.location ? ` � ${current.location}` : ""}` : "Building digital products end to end"}
                     </p>
                     {current ? <p className="mt-1 text-xs sm:text-sm text-[var(--foreground-muted)]">{formatPeriod(current)}</p> : null}
+                    <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs sm:text-sm">
+                      <span className="beat-index">The path so far</span>
+                      <Link href="/experience" className="explore-link">
+                        Follow the roles <span className="explore-arrow" aria-hidden="true">↗</span>
+                      </Link>
+                    </div>
                     <div className="mt-4 sm:mt-5">
                       <div className="rounded-xl border border-[var(--border)] bg-[color-mix(in srgb, var(--surface) 45%, transparent)] p-3 sm:p-4">
                         <p className="text-xs text-[var(--foreground-muted)] mb-2.5 sm:mb-3">Core stack</p>
@@ -759,25 +568,26 @@ export default function HomeExperience({ projects, experiences, certificates, pr
       </section>
 
       {/* ===== WORK (flowing, scrubbed) ===== */}
-      <section id="work" className="scene scene-flow" aria-label="Selected work">
+      <section id="work" className="scene scene-flow" aria-label="Featured builds">
         <div className="container">
           <div className="grid grid-cols-12 gap-6 lg:gap-10 items-end mb-12 lg:mb-16">
             <div className="col-span-12 lg:col-span-7" data-from="left" data-end="top 55%">
-              <p className="kicker mb-3">Selected Projects</p>
               <h2 className="display vel-skew text-[clamp(2.4rem,5.6vw,5rem)] leading-[0.96]" data-split="words" data-split-scroll>
                 Projects brought into focus.
               </h2>
               <div className="fx-line mt-6 max-w-md" />
             </div>
             <p className="col-span-12 lg:col-span-5 text-[var(--foreground-muted)] max-w-md lg:justify-self-end text-base sm:text-lg" data-from="right">
-              A selection of work and personal projects, presented in detail.
+              A selection of work and personal projects, presented in detail.{" "}
+              <Link href="/project" className="explore-link">
+                See every project <span className="explore-arrow" aria-hidden="true">↗</span>
+              </Link>
             </p>
           </div>
 
           <div className="space-y-14 lg:space-y-24">
             {projectItems.map((project, i) => {
               const reverse = i % 2 === 1;
-              const href = project.demoUrl || project.githubUrl;
               return (
                 <article key={project.id} className="frame-grid grid-cols-12" style={{ display: "grid" }}>
                   <div
@@ -805,7 +615,6 @@ export default function HomeExperience({ projects, experiences, certificates, pr
                     data-from={reverse ? "left" : "right"}
                   >
                     <div className="meta-row mb-4">
-                      <span className="kicker">Project 0{i + 1}</span>
                       {project.year ? <span className="tag">{project.year}</span> : null}
                       {project.projectType ? <span className="tag">{project.projectType}</span> : null}
                     </div>
@@ -824,34 +633,32 @@ export default function HomeExperience({ projects, experiences, certificates, pr
                     <div className="flex flex-wrap gap-5 font-semibold">
                       {project.demoUrl ? <a className="link-inline" href={project.demoUrl} target="_blank" rel="noreferrer">Live demo</a> : null}
                       {project.githubUrl ? <a className="link-inline" href={project.githubUrl} target="_blank" rel="noreferrer">Source code</a> : null}
-                      {!href ? <span className="text-[var(--foreground-muted)] font-normal">Details available on request</span> : null}
                     </div>
                   </div>
                 </article>
               );
             })}
-            {!projectItems.length && (
-              <div className="panel p-8 text-[var(--foreground-muted)]" data-from="bottom">Project highlights will appear here soon.</div>
-            )}
-          </div>
+                      </div>
         </div>
       </section>
 
       {/* ===== CREDENTIALS (flowing, masked proof) ===== */}
-      <section id="credentials" className="scene scene-flow overflow-hidden" aria-label="Credentials">
+      <section id="credentials" className="scene scene-flow overflow-hidden" aria-label="Verified learning">
         <div className="container relative">
           <div className="absolute right-[-6%] top-[5%] h-[38vh] w-[28vw] rounded-full blur-3xl" aria-hidden="true" data-parallax="26"
             style={{ background: "radial-gradient(circle, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%)" }} />
           <div className="grid grid-cols-12 gap-6 lg:gap-10 items-end mb-12 lg:mb-16 relative">
             <div className="col-span-12 lg:col-span-6" data-from="left" data-end="top 55%">
-              <p className="kicker mb-3">Credentials</p>
               <h2 className="display vel-skew text-[clamp(2.2rem,4.8vw,4.4rem)] leading-[0.96]" data-split="words" data-split-scroll>
                 Verified learning, in frame.
               </h2>
               <div className="fx-line mt-6 max-w-sm" />
             </div>
             <p className="col-span-12 lg:col-span-6 text-[var(--foreground-muted)] max-w-xl lg:justify-self-end text-base sm:text-lg" data-from="top">
-              Selected certificates presented as proof of continuous growth.
+              Selected certificates presented as proof of continuous growth.{" "}
+              <Link href="/certificates" className="explore-link">
+                Inspect the full record <span className="explore-arrow" aria-hidden="true">↗</span>
+              </Link>
             </p>
           </div>
 
@@ -879,17 +686,14 @@ export default function HomeExperience({ projects, experiences, certificates, pr
                       )}
                     </div>
                     <div className="p-6 sm:p-7 lg:p-8 flex flex-col justify-center">
-                      <p className="kicker mb-3">{cert.issuer} · {cert.year}</p>
+                      <p className="kicker mb-3">{cert.issuer} � {cert.year}</p>
                       <h3 className="display text-[clamp(1.6rem,2.4vw,2.3rem)] leading-[1.02]">{cert.title}</h3>
                     </div>
                   </div>
                 </div>
               </article>
             ))}
-            {!certItems.length && (
-              <div className="col-span-12 panel p-8 text-[var(--foreground-muted)]" data-from="bottom">Certificates will appear here soon.</div>
-            )}
-          </div>
+                      </div>
         </div>
       </section>
 
@@ -898,7 +702,7 @@ export default function HomeExperience({ projects, experiences, certificates, pr
         <div className="container">
           <div className="grid grid-cols-12 gap-6 lg:gap-10 items-end mb-10 lg:mb-14">
             <div className="col-span-12 lg:col-span-7" data-from="left" data-end="top 55%">
-              <p className="kicker mb-3">Stack</p>
+              <p className="kicker mb-3">In practice</p>
               <h2 className="display vel-skew text-[clamp(2.2rem,4.8vw,4.4rem)] leading-[0.96]" data-split="words" data-split-scroll>
                 Tools & technologies I build with.
               </h2>
@@ -952,7 +756,7 @@ export default function HomeExperience({ projects, experiences, certificates, pr
               style={{ background: "radial-gradient(circle, color-mix(in srgb, var(--warm) 12%, transparent), transparent 70%)" }} />
             <div className="relative grid grid-cols-12 gap-8 lg:gap-10 items-end">
               <div className="col-span-12 lg:col-span-7">
-                <p className="kicker mb-4">Contact</p>
+                <p className="kicker mb-4">The invitation</p>
                 <h2 className="display vel-skew text-[clamp(2.5rem,5.8vw,5.4rem)] leading-[0.94] mb-5">
                   Let&apos;s build something clear and enduring.
                 </h2>
@@ -961,7 +765,7 @@ export default function HomeExperience({ projects, experiences, certificates, pr
                   thoughtful digital products end to end, I&apos;d love to hear from you.
                 </p>
                 <div className="flex flex-wrap gap-3">
-                  <Link href="/contact" className="btn btn-primary">Contact</Link>
+                  <Link href="/contact" className="btn btn-primary">Start a conversation</Link>
                   {profile?.resume ? <a href={profile.resume} target="_blank" rel="noreferrer" className="btn btn-ghost">View resume</a> : null}
                 </div>
               </div>

@@ -1,7 +1,7 @@
 /**
- * PAGE: Experience / Work History
+ * PAGE: Experience
  * Route: /experience
- * Server Component — ISR every 1 hour
+ * Server Component — ISR every 6 hours
  */
 import type { Metadata } from "next";
 import { getExperiences } from "@/lib/contentful/api";
@@ -11,23 +11,30 @@ export const revalidate = 21600;
 
 export const metadata: Metadata = {
   title: "Experience",
-  description: "Professional work history of Gabriel Nathanael Purba — Software Engineer with 4+ years of experience across startups, studios, and freelance.",
+  description:
+    "Professional experience of Gabriel Nathanael Purba — roles, responsibilities, and projects across teams and freelance work.",
   alternates: { canonical: "https://www.gabrielnathanael.site/experience" },
   openGraph: {
     title: "Experience — Gabriel Nathanael Purba",
-    description: "Professional work history of Gabriel Nathanael Purba — Software Engineer with 4+ years of experience across startups, studios, and freelance.",
+    description:
+      "Professional experience of Gabriel Nathanael Purba — roles, responsibilities, and projects across teams and freelance work.",
     url: "https://www.gabrielnathanael.site/experience",
   },
 };
+
 export default async function ExperiencePage() {
   const experiences = await getExperiences();
 
-  // Sort: current first, then by startDate desc
-  const sorted = [...experiences].sort((a, b) => {
-    if (a.iscurrent && !b.iscurrent) return -1;
-    if (!a.iscurrent && b.iscurrent) return 1;
-    return new Date(b.startDate).getTime() - new Date(a.startDate).getTime();
+  // Chronological journey: earliest to latest (truthful narrative order)
+  const journey = [...experiences].sort((a, b) => {
+    const aStart = a.startDate ? new Date(a.startDate).getTime() : 0;
+    const bStart = b.startDate ? new Date(b.startDate).getTime() : 0;
+    if (aStart !== bStart) return aStart - bStart;
+
+    const aEnd = a.iscurrent ? Number.POSITIVE_INFINITY : a.endDate ? new Date(a.endDate).getTime() : 0;
+    const bEnd = b.iscurrent ? Number.POSITIVE_INFINITY : b.endDate ? new Date(b.endDate).getTime() : 0;
+    return aEnd - bEnd;
   });
 
-  return <ExperiencePageClient experiences={sorted} />;
+  return <ExperiencePageClient experiences={journey} />;
 }

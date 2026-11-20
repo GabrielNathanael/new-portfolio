@@ -1,388 +1,422 @@
-﻿"use client";
+"use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
+import Link from "next/link";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { motion, AnimatePresence } from "framer-motion";
+import { useReducedMotion } from "framer-motion";
+import { PageFlowFooter } from "@/components/layout/PageFlowFooter";
+import { AtmosphereCanvas } from "@/components/motion/AtmosphereCanvas";
+import {
+  useStoryMotion,
+  type StoryMotionApi,
+} from "@/components/motion/useStoryMotion";
 import type { Experience } from "@/lib/contentful/types";
-
-gsap.registerPlugin(ScrollTrigger);
 
 interface Props {
   experiences: Experience[];
 }
 
-function formatDate(dateStr: string | null): string {
+function formatMonthYear(dateStr: string | null | undefined): string {
   if (!dateStr) return "Present";
   const [year, month] = dateStr.split("-");
+  if (!year) return "—";
   const names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const m = month ? parseInt(month, 10) - 1 : -1;
-  return `${m >= 0 ? names[m] : ""} ${year}`.trim();
+  return `${m >= 0 && m < 12 ? names[m] + " " : ""}${year}`;
 }
 
-function DetailsPanel({ exp, isOpen, onToggle }: { exp: Experience; isOpen: boolean; onToggle: () => void }) {
-  const hasContent =
-    Boolean(exp.description) ||
-    (exp.responsibilities?.length ?? 0) > 0 ||
-    (exp.technologies?.length ?? 0) > 0 ||
-    (exp.projectWebsite?.length ?? 0) > 0;
+function formatPeriod(
+  startDate: string | null | undefined,
+  endDate: string | null | undefined,
+  isCurrent: boolean
+): string {
+  return `${formatMonthYear(startDate)} — ${isCurrent ? "Present" : formatMonthYear(endDate)}`;
+}
+
+function yearOf(dateStr: string | null | undefined): string | null {
+  if (!dateStr) return null;
+  const [year] = dateStr.split("-");
+  return year || null;
+}
+
+function unique(values: string[]): string[] {
+  return Array.from(new Set(values.map((v) => v.trim()).filter(Boolean)));
+}
+
+/** Secondary facts: employment type and location only. "Current" is a dedicated badge. */
+function MetaLine({ exp }: { exp: Experience }) {
+  const parts = [exp.employmentType, exp.location].filter(Boolean);
+  if (parts.length === 0) return null;
+  return (
+    <p className="exp-meta">
+      {parts.map((part, i) => (
+        <span key={`${part}-${i}`}>
+          {i > 0 && <span aria-hidden="true"> · </span>}
+          {part}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+/**
+ * The detail half of a role: description, then a compact two-column group of
+ * responsibilities alongside technologies/tools and related project links.
+ */
+function ExperienceDetails({ exp }: { exp: Experience }) {
+  const tools = exp.tools ?? [];
+  const techAndTools = unique([...(exp.technologies ?? []), ...tools]);
+  const hasResponsibilities = (exp.responsibilities?.length ?? 0) > 0;
+  const hasProjects = (exp.projectWebsite?.length ?? 0) > 0;
 
   return (
-    <div className="min-w-0">
-      <button
-        type="button"
-        onClick={onToggle}
-        className="inline-flex min-h-[44px] items-center gap-2 py-2 text-sm text-[var(--foreground-muted)] hover:text-[var(--accent-strong)] transition-colors"
-        aria-expanded={isOpen}
-      >
-        <span>Details</span>
-        <svg
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className={`transition-transform ${isOpen ? "rotate-180" : ""}`}
-          aria-hidden="true"
-        >
-          <path d="m6 9 6 6 6-6" />
-        </svg>
-      </button>
+    <div className="exp-details">
+      {exp.description && <p className="exp-summary">{exp.description}</p>}
 
-      <AnimatePresence initial={false}>
-        {isOpen && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-            className="overflow-hidden"
-          >
-            <div className="pt-4 flex flex-col gap-5">
-              {exp.description && (
-                <p className="text-[var(--foreground-muted)] leading-relaxed max-w-3xl">{exp.description}</p>
-              )}
+      {hasResponsibilities || techAndTools.length > 0 || hasProjects ? (
+        <div className="exp-detail-grid">
+          {hasResponsibilities && (
+            <div className="exp-detail-col">
+              <p className="exp-group-title">Responsibilities</p>
+              <ul className="exp-list">
+                {exp.responsibilities!.map((item, i) => (
+                  <li key={i}>{item}</li>
+                ))}
+              </ul>
+            </div>
+          )}
 
-              {exp.responsibilities && exp.responsibilities.length > 0 && (
-                <ul className="space-y-2.5 max-w-3xl">
-                  {exp.responsibilities.map((r, ri) => (
-                    <li
-                      key={ri}
-                      className="flex items-start gap-3 text-sm sm:text-[0.95rem] text-[var(--foreground-muted)] leading-relaxed"
-                    >
-                      <span className="mt-2 h-1.5 w-1.5 rounded-full bg-[var(--accent)] shrink-0" />
-                      <span>{r}</span>
-                    </li>
+          <div className="exp-detail-col">
+            {techAndTools.length > 0 && (
+              <>
+                <p className="exp-group-title">
+                  {exp.technologies?.length && tools.length
+                    ? "Technologies & tools"
+                    : tools.length
+                      ? "Tools"
+                      : "Technologies"}
+                </p>
+                <ul className="exp-chips">
+                  {techAndTools.map((item) => (
+                    <li key={item}>{item}</li>
                   ))}
                 </ul>
-              )}
+              </>
+            )}
 
-              {exp.technologies && exp.technologies.length > 0 && (
-                <div className="flex flex-wrap gap-x-2.5 gap-y-1.5 text-[0.78rem] text-[var(--foreground-faint)]">
-                  {exp.technologies.map((t) => (
-                    <span key={t}>{t}</span>
+            {hasProjects && (
+              <div className="exp-projects">
+                <p className="exp-group-title">Related projects</p>
+                <div className="exp-links">
+                  {exp.projectWebsite!.map((pw) => (
+                    <a
+                      key={`${pw.title}-${pw.url}`}
+                      href={pw.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {pw.title} <span aria-hidden="true">↗</span>
+                    </a>
                   ))}
                 </div>
-              )}
-
-              {exp.projectWebsite && exp.projectWebsite.length > 0 && (
-                <div className="pt-2 border-t border-[var(--border)]">
-                  <p className="text-label text-[var(--foreground-faint)] mb-2.5">Related projects</p>
-                  <div className="flex flex-wrap gap-x-4 gap-y-2">
-                    {exp.projectWebsite.map((pw) => (
-                      <a
-                        key={pw.url}
-                        href={pw.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-sm text-[var(--foreground-muted)] hover:text-[var(--accent-strong)] underline-offset-4 hover:underline transition-colors"
-                      >
-                        {pw.title} <span aria-hidden="true">↗</span>
-                      </a>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {!hasContent && <p className="text-sm text-[var(--foreground-faint)]">No additional details.</p>}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
 
 export function ExperiencePageClient({ experiences }: Props) {
   const pageRef = useRef<HTMLDivElement>(null);
-  const pinWrapRef = useRef<HTMLDivElement>(null);
-  const trackViewportRef = useRef<HTMLDivElement>(null);
-  const trackRef = useRef<HTMLDivElement>(null);
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  const [active, setActive] = useState(0);
+  const prefersReducedMotion = useReducedMotion();
+  const reduceMotion = !!prefersReducedMotion;
 
-  const toggleDetails = (id: string) => {
-    setExpanded((prev) => ({ ...prev, [id]: !(prev[id] !== false) }));
-  };
-
-  useEffect(() => {
-    const ctx = gsap.context(() => {
-      const q = gsap.utils.selector(pageRef);
-      gsap.fromTo(
-        q(".exp-reveal"),
-        { opacity: 0, y: 24 },
-        { opacity: 1, y: 0, duration: 0.8, stagger: 0.08, ease: "power3.out" }
-      );
-    }, pageRef);
-    return () => ctx.revert();
-  }, []);
-
-  useEffect(() => {
-    if (!experiences.length) return;
-    const mm = gsap.matchMedia();
-
-    mm.add("(min-width: 1024px)", () => {
-      const pinWrap = pinWrapRef.current;
-      const viewport = trackViewportRef.current;
-      const track = trackRef.current;
-      if (!pinWrap || !viewport || !track) return;
-
-      const getDistance = () => Math.max(0, track.scrollWidth - viewport.clientWidth);
-
-      const tween = gsap.to(track, {
-        x: () => -getDistance(),
-        ease: "none",
-        scrollTrigger: {
-          trigger: pinWrap,
-          start: "top top",
-          end: () => `+=${getDistance() || window.innerHeight}`,
-          scrub: 0.6,
-          pin: true,
-          anticipatePin: 1,
-          invalidateOnRefresh: true,
-          onUpdate: (self) => {
-            if (experiences.length <= 1) {
-              setActive(0);
-              return;
-            }
-            const idx = Math.min(experiences.length - 1, Math.round(self.progress * (experiences.length - 1)));
-            setActive(idx);
-          },
-        },
-      });
-
-      return () => {
-        tween.scrollTrigger?.kill();
-        tween.kill();
-      };
-    });
-
-    mm.add("(max-width: 1023px)", () => {
-      const items = pageRef.current?.querySelectorAll(".exp-mobile-item");
-      if (!items?.length) return;
-      const tween = gsap.fromTo(
-        items,
-        { opacity: 0, y: 24 },
-        {
-          opacity: 1,
-          y: 0,
-          duration: 0.7,
-          stagger: 0.1,
-          ease: "power3.out",
-          scrollTrigger: { trigger: items[0], start: "top 85%", once: true },
-        }
-      );
-      return () => {
-        tween.scrollTrigger?.kill();
-        tween.kill();
-      };
-    });
-
-    return () => mm.revert();
+  const derived = useMemo(() => {
+    const first = experiences[0];
+    const last = experiences[experiences.length - 1];
+    const startYear = yearOf(first?.startDate);
+    const endIsPresent = experiences.some((e) => e.iscurrent) || !last?.endDate;
+    const endYear = endIsPresent ? "Present" : yearOf(last?.endDate) || yearOf(last?.startDate);
+    const currentRoles = experiences.filter((e) => e.iscurrent);
+    return {
+      count: experiences.length,
+      startYear,
+      endYear,
+      currentRoles,
+    };
   }, [experiences]);
 
-  useEffect(() => {
-    const raf = requestAnimationFrame(() => ScrollTrigger.refresh());
-    const t = window.setTimeout(() => ScrollTrigger.refresh(), 400);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.clearTimeout(t);
-    };
-  }, [expanded, experiences]);
+  // Atmosphere + non-scrub intro come from the shared story engine.
+  const setupHero = useCallback((api: StoryMotionApi) => {
+    const { gsap, q, reduce } = api;
+    if (reduce) return;
 
-  const progress = experiences.length > 1 ? active / (experiences.length - 1) : 1;
+    const words = q("[data-hero-title] .word");
+    const layers = q(".exp-hero [data-hero-el]");
+    const rule = q("[data-hero-rule]");
+    const intro = gsap.timeline({ defaults: { ease: "power3.out" } });
+    if (words.length) {
+      intro.from(words, {
+        yPercent: 110, opacity: 0, filter: "blur(10px)",
+        stagger: 0.014, duration: 0.8,
+      }, 0);
+    }
+    if (layers.length) intro.from(layers, { y: 24, opacity: 0, stagger: 0.07, duration: 0.7 }, 0.08);
+    if (rule.length) {
+      intro.fromTo(rule, { scaleX: 0, transformOrigin: "left center" }, { scaleX: 1, duration: 0.8 }, 0.12);
+    }
+  }, []);
+
+  useStoryMotion(pageRef, setupHero);
+
+  /**
+   * The horizontal story. Pinned + scrubbed + snapped on desktop, with a
+   * measurement guard: if any panel's real content is taller than the pinned
+   * viewport, we switch to a native scroll-snap track so nothing is clipped.
+   * Mobile is handled by CSS (stacked editorial panels, no pin).
+   */
+  useEffect(() => {
+    const root = pageRef.current;
+    if (!root) return;
+    const section = root.querySelector<HTMLElement>(".exp-horizontal");
+    const track = root.querySelector<HTMLElement>("[data-exp-track]");
+    const dots = Array.from(root.querySelectorAll<HTMLElement>("[data-exp-dot]"));
+    const fill = root.querySelector<HTMLElement>("[data-exp-fill]");
+    const panels = Array.from(root.querySelectorAll<HTMLElement>(".exp-panel"));
+    if (!section || !track || panels.length === 0) return;
+
+    gsap.registerPlugin(ScrollTrigger);
+    let mm: ReturnType<typeof gsap.matchMedia> | null = null;
+    let cancelled = false;
+
+    const setup = () => {
+      if (cancelled) return;
+      mm = gsap.matchMedia();
+      mm.add("(min-width: 900px)", () => {
+        // Guard: never pin content that cannot fit. The reserve covers the
+        // progress rail and the stage's vertical padding.
+        const overflows = panels.some((panel) => {
+          const inner = panel.querySelector<HTMLElement>(".exp-panel-inner");
+          return !!inner && inner.scrollHeight > window.innerHeight - 128;
+        });
+
+        if (reduceMotion || overflows) {
+          section.classList.add("exp-native");
+          return () => section.classList.remove("exp-native");
+        }
+
+        const distance = () => Math.max(0, track.scrollWidth - window.innerWidth);
+        const setFill = fill
+          ? gsap.quickTo(fill, "scaleX", { duration: 0.35, ease: "power2.out" })
+          : null;
+
+        // The container tween stays linear so it can drive per-panel triggers.
+        const horizontal = gsap.to(track, {
+          x: () => -distance(),
+          ease: "none",
+          scrollTrigger: {
+            trigger: section,
+            start: "top top",
+            end: () => `+=${Math.max(distance(), 1)}`,
+            scrub: 1,
+            pin: true,
+            anticipatePin: 1,
+            invalidateOnRefresh: true,
+            snap: {
+              snapTo: 1 / Math.max(1, panels.length - 1),
+              duration: { min: 0.2, max: 0.55 },
+              delay: 0.06,
+              ease: "power2.inOut",
+            },
+            onUpdate: (self) => {
+              setFill?.(self.progress);
+              const active = Math.round(self.progress * (panels.length - 1));
+              dots.forEach((dot, i) => {
+                const value = i === active ? "true" : "false";
+                if (dot.dataset.active !== value) dot.dataset.active = value;
+              });
+            },
+          },
+        });
+
+        // Subtle, eased entrance as each subsequent role enters from the right.
+        panels.forEach((panel, i) => {
+          if (i === 0) return;
+          const inner = panel.querySelector<HTMLElement>(".exp-panel-inner");
+          if (!inner) return;
+          gsap.fromTo(
+            inner,
+            { opacity: 0, y: 26 },
+            {
+              opacity: 1,
+              y: 0,
+              ease: "none",
+              scrollTrigger: {
+                trigger: panel,
+                containerAnimation: horizontal,
+                start: "left 90%",
+                end: "left 45%",
+                scrub: true,
+              },
+            }
+          );
+        });
+
+        return () => {
+          section.classList.remove("exp-native");
+          dots.forEach((dot) => { dot.dataset.active = "false"; });
+          if (fill) gsap.set(fill, { scaleX: 0 });
+        };
+      });
+    };
+
+    // Measure after webfonts settle so the height guard is truthful.
+    if (typeof document !== "undefined" && document.fonts?.ready) {
+      document.fonts.ready.then(setup);
+    } else {
+      setup();
+    }
+
+    return () => {
+      cancelled = true;
+      mm?.revert();
+    };
+  }, [reduceMotion, experiences.length]);
+
+  const spanText = derived.startYear
+    ? `${derived.startYear} — ${derived.endYear ?? "Present"}`
+    : null;
+  const currentText = derived.currentRoles.length > 0
+    ? derived.currentRoles.map((r) => `${r.position} at ${r.company}`).join(" and ")
+    : null;
 
   return (
-    <div ref={pageRef} className="page-offset">
-      <section className="container-grid pt-8 pb-8 sm:pt-12 sm:pb-10">
-        <div className="grid grid-cols-12 gap-6 items-end border-b border-[var(--border)] pb-8 sm:pb-10">
-          <div className="col-span-12 lg:col-span-8">
-            <h1 className="exp-reveal display text-[clamp(2.8rem,7vw,6rem)] leading-[0.96]">
-              Work <span className="text-[var(--accent-strong)]">history</span>
-            </h1>
-          </div>
-          <p className="exp-reveal col-span-12 lg:col-span-4 text-[var(--foreground-muted)] text-lg leading-relaxed lg:pb-1">
-            {experiences.length} role{experiences.length === 1 ? "" : "s"} across teams, products, and freelance work.
-          </p>
-        </div>
-      </section>
-
-      {experiences.length === 0 ? (
-        <section className="container-grid pb-16 sm:pb-24">
-          <div className="py-20 text-center border-t border-b border-[var(--border)]">
-            <p className="text-[var(--foreground-muted)]">No experience entries to show yet.</p>
-          </div>
-        </section>
-      ) : (
-        <>
-          {/* Desktop: pinned horizontal scrub timeline */}
-          <section ref={pinWrapRef} className="hidden lg:block relative">
-            <div className="h-[100svh] flex flex-col overflow-hidden">
-              <div className="shrink-0 px-[var(--gutter)] pt-3 pb-2 flex items-center justify-between gap-4">
-                <span className="text-label text-[var(--foreground-faint)]">Timeline</span>
-                <span className="text-label text-[var(--foreground-muted)]">
-                  <span className="text-[var(--accent-strong)]">{String(active + 1).padStart(2, "0")}</span>
-                  <span className="text-[var(--foreground-faint)]"> / {String(experiences.length).padStart(2, "0")}</span>
-                </span>
-              </div>
-
-              <div ref={trackViewportRef} className="flex-1 min-h-0 overflow-hidden">
-                <div ref={trackRef} className="flex h-full will-change-transform">
-                  {experiences.map((exp, i) => (
-                    <article
-                      key={exp.id}
-                      className="exp-station shrink-0 w-full h-full px-[var(--gutter)] py-4 lg:py-6 flex"
-                      aria-label={`${exp.company}, ${exp.position}`}
-                    >
-                      <div className="w-full max-w-6xl mx-auto grid grid-cols-12 gap-8 lg:gap-12 h-full min-h-0">
-                        <div className="col-span-12 lg:col-span-5 flex flex-col justify-center min-h-0">
-                          <div className="mb-4">
-                            <span
-                              className="display text-[clamp(3.2rem,8vw,6.5rem)] leading-none text-[color-mix(in_srgb,var(--foreground)_9%,transparent)] select-none"
-                              aria-hidden="true"
-                            >
-                              {String(i + 1).padStart(2, "0")}
-                            </span>
-                          </div>
-
-                          <p className="text-[clamp(1rem,1.6vw,1.2rem)] font-medium tracking-[-0.01em] text-[var(--foreground)] mb-1.5">
-                            {formatDate(exp.startDate)} — {formatDate(exp.endDate)}
-                          </p>
-                          <p className="text-sm text-[var(--foreground-muted)] mb-6 inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-                            {exp.iscurrent && <span className="text-[var(--accent-strong)] font-medium">Current</span>}
-                            {exp.iscurrent && <span aria-hidden="true">·</span>}
-                            <span>{exp.employmentType}</span>
-                            {exp.location ? <><span aria-hidden="true">·</span><span>{exp.location}</span></> : null}
-                          </p>
-
-                          {exp.website ? (
-                            <a
-                              href={exp.website}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="group inline-flex items-baseline gap-2 mb-2 no-underline w-fit max-w-full"
-                            >
-                              <span className="display text-[clamp(2rem,4.4vw,4rem)] leading-[0.94] text-[var(--foreground)] group-hover:text-[var(--accent-strong)] transition-colors break-words">
-                                {exp.company}
-                              </span>
-                              <span className="text-[var(--foreground-faint)] group-hover:text-[var(--accent)] transition-colors shrink-0">↗</span>
-                            </a>
-                          ) : (
-                            <span className="display text-[clamp(2rem,4.4vw,4rem)] leading-[0.94] text-[var(--foreground)] mb-2 break-words">
-                              {exp.company}
-                            </span>
-                          )}
-                          <p className="text-[clamp(1.05rem,1.4vw,1.3rem)] text-[var(--foreground)]">{exp.position}</p>
-                        </div>
-
-                        <div className="col-span-12 lg:col-span-7 flex flex-col justify-center min-h-0 border-t lg:border-t-0 lg:border-l border-[var(--border)] pt-5 lg:pt-0 lg:pl-10">
-                          <div className="min-h-0 overflow-y-auto pr-1 pb-2 [scrollbar-width:thin]">
-                            <DetailsPanel exp={exp} isOpen={expanded[exp.id] !== false} onToggle={() => toggleDetails(exp.id)} />
-                          </div>
-                        </div>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              </div>
-
-              <div className="shrink-0 px-[var(--gutter)] pb-5 pt-3">
-                <div className="mb-2 flex justify-between gap-4 text-[0.7rem] text-[var(--foreground-faint)]">
-                  <span className="min-w-0 truncate">{formatDate(experiences[0]?.startDate ?? null)}</span>
-                  <span className="min-w-0 truncate text-right">{formatDate(experiences[experiences.length - 1]?.endDate ?? experiences[experiences.length - 1]?.startDate ?? null)}</span>
-                </div>
-                <div className="relative h-[3px] rounded-full bg-[color-mix(in_srgb,var(--foreground)_12%,transparent)]">
+    <div className="story-root">
+      <AtmosphereCanvas />
+      <div ref={pageRef} className="page-story page-offset">
+        <article aria-label="Experience of Gabriel Nathanael Purba">
+          {/* ===== OPENING ===== */}
+          <section data-page-hero className="exp-hero relative overflow-hidden">
+            <div
+              className="exp-hero-glow pointer-events-none absolute left-[8%] top-[-12%] h-[52vh] w-[34vw] rounded-full blur-3xl opacity-70"
+              aria-hidden="true"
+              data-parallax="22"
+              style={{ background: "radial-gradient(circle, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%)" }}
+            />
+            <div className="exp-hero-stage pin-stage">
+              <div className="container relative flex min-h-svh flex-col justify-center py-20 sm:py-24">
+                <h1
+                  data-hero-title
+                  data-split="words"
+                  className="display vel-skew text-[clamp(3rem,9vw,8rem)] leading-[0.92] max-w-5xl"
+                >
+                  Where I&apos;ve worked.
+                </h1>
+                <div data-hero-rule className="edge-rule my-8 sm:my-10" aria-hidden="true" />
+                <div className="grid grid-cols-12 gap-x-8 gap-y-6 items-end max-w-4xl">
+                  <p
+                    data-hero-el
+                    className="col-span-12 md:col-span-7 text-base sm:text-lg leading-relaxed text-[var(--foreground-muted)]"
+                  >
+                    My roles and responsibilities, from the first one to the most recent.
+                  </p>
                   <div
-                    className="absolute left-0 top-0 h-full rounded-full bg-[var(--accent)]"
-                    style={{ width: `${progress * 100}%` }}
-                  />
-                  <div className="absolute inset-0 flex items-center justify-between">
-                    {experiences.map((exp, i) => (
-                      <span key={exp.id} className="relative flex items-center justify-center">
-                        <span
-                          className={`block rounded-full transition-colors duration-200 ${
-                            i === active
-                              ? "h-2.5 w-2.5 bg-[var(--accent)] shadow-[0_0_0_4px_var(--accent-glow)]"
-                              : i < active
-                                ? "h-1.5 w-1.5 bg-[var(--accent-strong)]"
-                                : "h-1.5 w-1.5 bg-[var(--foreground-faint)]"
-                          }`}
-                        />
-                      </span>
+                    data-hero-el
+                    className="col-span-12 md:col-span-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-[var(--foreground-muted)] md:justify-end"
+                  >
+                    <span className="tabular-nums">
+                      {derived.count} {derived.count === 1 ? "role" : "roles"}
+                    </span>
+                    {spanText ? <span className="tabular-nums">{spanText}</span> : null}
+                    {currentText ? <span className="text-[var(--accent-strong)]">Currently · {currentText}</span> : null}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* ===== ROLES — horizontal, scroll-driven, chronological ===== */}
+          {experiences.length > 0 ? (
+            <section className="exp-horizontal" aria-label="Professional roles" data-lenis-prevent>
+              <div className="exp-stage">
+                <div className="exp-viewport">
+                  <div className="exp-track" data-exp-track>
+                    {experiences.map((exp) => (
+                      <article key={exp.id} className="exp-panel">
+                        <div className="exp-panel-inner">
+                          <div className="exp-head">
+                            <p className="exp-period">
+                              {formatPeriod(exp.startDate, exp.endDate, exp.iscurrent)}
+                            </p>
+                            {exp.iscurrent && <span className="exp-current">Current</span>}
+                          </div>
+
+                          <div className="exp-identity">
+                            <h2 className="exp-company display">{exp.company}</h2>
+                            <p className="exp-role">{exp.position}</p>
+                            <MetaLine exp={exp} />
+                            {exp.website ? (
+                              <a
+                                href={exp.website}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="explore-link exp-site"
+                              >
+                                Company site <span className="explore-arrow" aria-hidden="true">↗</span>
+                              </a>
+                            ) : null}
+                          </div>
+
+                          <ExperienceDetails exp={exp} />
+                        </div>
+                      </article>
                     ))}
                   </div>
                 </div>
+
+                <div className="exp-progress" aria-hidden="true">
+                  <span className="exp-progress-line">
+                    <span className="exp-progress-fill" data-exp-fill />
+                  </span>
+                  <span className="exp-dots">
+                    {experiences.map((exp, i) => (
+                      <span
+                        key={exp.id}
+                        className="exp-dot"
+                        data-exp-dot
+                        data-active={i === 0 ? "true" : "false"}
+                      />
+                    ))}
+                  </span>
+                </div>
+              </div>
+            </section>
+          ) : null}
+
+                    <section className="container-grid pb-6" aria-label="Next steps">
+            <div className="grid grid-cols-12 gap-6 items-end border-t border-[var(--border)] pt-9">
+              <div className="col-span-12 lg:col-span-8">
+                <p className="pull-statement text-[clamp(1.6rem,3.2vw,2.8rem)] max-w-3xl">
+                  See the projects that came out of these roles.
+                </p>
+              </div>
+              <div className="col-span-12 lg:col-span-4 flex flex-wrap gap-x-6 gap-y-2 lg:justify-end">
+                <Link href="/project" className="explore-link">
+                  See the work <span className="explore-arrow" aria-hidden="true">↗</span>
+                </Link>
+                <Link href="/about" className="explore-link">
+                  About me <span className="explore-arrow" aria-hidden="true">↗</span>
+                </Link>
               </div>
             </div>
           </section>
 
-          {/* Mobile & tablet: stacked fallback (no vertical line) */}
-          <section className="lg:hidden container-grid pb-16 sm:pb-24">
-            <div className="flex flex-col">
-              {experiences.map((exp, i) => (
-                <article key={exp.id} className="exp-mobile-item border-b border-[var(--border)] py-8 first:pt-0 last:border-b-0">
-                  <div className="mb-3">
-                    <span className="text-label text-[var(--foreground-faint)]">{String(i + 1).padStart(2, "0")}</span>
-                  </div>
-                  <p className="text-sm font-medium text-[var(--foreground)] mb-1">
-                    {formatDate(exp.startDate)} — {formatDate(exp.endDate)}
-                  </p>
-                  <p className="text-xs text-[var(--foreground-muted)] mb-4 inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-                    {exp.iscurrent && <span className="text-[var(--accent-strong)] font-medium">Current</span>}
-                    {exp.iscurrent && <span aria-hidden="true">·</span>}
-                    <span>{exp.employmentType}</span>
-                    {exp.location ? <><span aria-hidden="true">·</span><span>{exp.location}</span></> : null}
-                  </p>
-                  {exp.website ? (
-                    <a
-                      href={exp.website}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="group inline-flex max-w-full items-baseline gap-2 mb-1 no-underline"
-                    >
-                      <h2 className="display text-[clamp(1.6rem,7vw,2.2rem)] leading-[0.96] text-[var(--foreground)] group-hover:text-[var(--accent-strong)] transition-colors break-words">
-                        {exp.company}
-                      </h2>
-                      <span className="text-[var(--foreground-faint)] group-hover:text-[var(--accent)] transition-colors shrink-0">↗</span>
-                    </a>
-                  ) : (
-                    <h2 className="display text-[clamp(1.6rem,7vw,2.2rem)] leading-[0.96] text-[var(--foreground)] mb-1 break-words">
-                      {exp.company}
-                    </h2>
-                  )}
-                  <p className="text-[var(--foreground)] break-words">{exp.position}</p>
-                  <div className="mt-3">
-                    <DetailsPanel exp={exp} isOpen={expanded[exp.id] !== false} onToggle={() => toggleDetails(exp.id)} />
-                  </div>
-                </article>
-              ))}
-            </div>
-          </section>
-        </>
-      )}
+<PageFlowFooter currentHref="/experience" />
+        </article>
+      </div>
     </div>
   );
 }

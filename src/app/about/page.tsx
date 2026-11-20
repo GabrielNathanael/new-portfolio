@@ -2,15 +2,10 @@
 /**
  * PAGE: About
  * Route: /about
- * Server Component — fetches profile + stats from Contentful
+ * Server Component — fetches profile and experience context from Contentful
  */
 import type { Metadata } from "next";
-import {
-  getProfile,
-  getProjects,
-  getCertificates,
-  getExperiences,
-} from "@/lib/contentful/api";
+import { getProfile, getExperiences } from "@/lib/contentful/api";
 import { AboutPageClient } from "./AboutPageClient";
 
 export const revalidate = 21600;
@@ -27,14 +22,12 @@ export const metadata: Metadata = {
     url: "https://www.gabrielnathanael.site/about",
   },
 };
+
 export default async function AboutPage() {
-  const [profile, allProjects, allCertificates, allExperiences] =
-    await Promise.all([
-      getProfile(),
-      getProjects(),
-      getCertificates(),
-      getExperiences(),
-    ]);
+  const [profile, allExperiences] = await Promise.all([
+    getProfile(),
+    getExperiences(),
+  ]);
 
   const currentJobs = allExperiences.filter((e) => e.iscurrent);
 
@@ -42,9 +35,6 @@ export default async function AboutPage() {
     <AboutPageClient
       photo={profile?.photo ?? null}
       resume={profile?.resume ?? null}
-      totalProjects={allProjects.length}
-      totalCertificates={allCertificates.length}
-      totalExperiences={allExperiences.length}
       currentJobs={currentJobs}
     />
   );

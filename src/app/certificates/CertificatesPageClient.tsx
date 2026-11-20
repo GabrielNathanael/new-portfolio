@@ -1,252 +1,464 @@
-﻿"use client";
+"use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { motion, AnimatePresence } from "framer-motion";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import Image from "next/image";
+import Link from "next/link";
+import { PageFlowFooter } from "@/components/layout/PageFlowFooter";
+import { AtmosphereCanvas } from "@/components/motion/AtmosphereCanvas";
+import {
+  useStoryMotion,
+  type StoryMotionApi,
+} from "@/components/motion/useStoryMotion";
 import type { Certificate } from "@/lib/contentful/types";
 
-gsap.registerPlugin(ScrollTrigger);
-
-const ITEMS_PER_PAGE = 8;
-
-interface Props { certificates: Certificate[]; }
-
-function getIssuers(certs: Certificate[]): string[] {
-  return Array.from(new Set(certs.map((c) => c.issuer))).sort();
+interface Props {
+  certificates: Certificate[];
 }
 
+const easeOut: [number, number, number, number] = [0.16, 1, 0.3, 1];
+
 export function CertificatesPageClient({ certificates }: Props) {
-  const pageRef = useRef<HTMLDivElement>(null);
-  const issuerRef = useRef<HTMLDivElement>(null);
-  const issuerInputRef = useRef<HTMLInputElement>(null);
-  const [activeIssuer, setActiveIssuer] = useState("All");
-  const [currentPage, setCurrentPage] = useState(1);
-  const [lightbox, setLightbox] = useState<Certificate | null>(null);
-  const [issuerOpen, setIssuerOpen] = useState(false);
-  const [issuerQuery, setIssuerQuery] = useState("");
+  const rootRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const lastFocusedRef = useRef<HTMLElement | null>(null);
+  const [activeCert, setActiveCert] = useState<Certificate | null>(null);
+  const reduceMotion = useReducedMotion() ?? false;
 
-  const issuers = useMemo(() => getIssuers(certificates), [certificates]);
-  const filteredIssuers = useMemo(() => {
-    const q = issuerQuery.trim().toLowerCase();
-    if (!q) return issuers;
-    return issuers.filter((i) => i.toLowerCase().includes(q));
-  }, [issuers, issuerQuery]);
-
-  const filtered = activeIssuer === "All" ? certificates : certificates.filter((c) => c.issuer === activeIssuer);
-  const totalPages = Math.ceil(filtered.length / ITEMS_PER_PAGE) || 1;
-  const paginated = filtered.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
-
-  useEffect(() => { setCurrentPage(1); }, [activeIssuer]);
-
-  useEffect(() => {
-    const ctx = gsap.context(() => {
-      gsap.fromTo(".cert-reveal", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.8, stagger: 0.08, ease: "power3.out" });
-    }, pageRef);
-    return () => ctx.revert();
-  }, []);
-
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => { if (e.key === "Escape") setLightbox(null); };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, []);
-
-  useEffect(() => {
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = lightbox ? "hidden" : "";
-    return () => { document.body.style.overflow = prev; };
-  }, [lightbox]);
-
-  useEffect(() => {
-    if (!issuerOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") { setIssuerOpen(false); setIssuerQuery(""); }
+  const { proof, ledger } = useMemo(() => {
+    const highlighted = certificates.filter((c) => c.highlight);
+    if (highlighted.length > 0) {
+      return {
+        proof: highlighted,
+        ledger: certificates.filter((c) => !c.highlight),
+      };
+    }
+    const fallbackCount = certificates.length > 4 ? 4 : certificates.length;
+    return {
+      proof: certificates.slice(0, fallbackCount),
+      ledger: certificates.slice(fallbackCount),
     };
-    const onClick = (e: MouseEvent) => {
-      if (issuerRef.current && !issuerRef.current.contains(e.target as Node)) {
-        setIssuerOpen(false);
-        setIssuerQuery("");
+  }, [certificates]);
+
+  const issuers = useMemo(
+    () => Array.from(new Set(certificates.map((c) => c.issuer))),
+    [certificates]
+  );
+
+  const galleryRows = useMemo(() => {
+    const mid = Math.ceil(ledger.length / 2);
+    return [ledger.slice(0, mid), ledger.slice(mid)];
+  }, [ledger]);
+
+  const setupHero = useCallback((api: StoryMotionApi) => {
+    const { gsap, q, reduce, simplify } = api;
+    if (reduce) return;
+
+    // Readable on load: a short, non-scrubbed entrance — never hidden by scroll.
+    const words = q("[data-hero-title] .word");
+    const layers = q(".cert-hero [data-hero-el]");
+    const rule = q("[data-hero-rule]");
+    const intro = gsap.timeline({ defaults: { ease: "power3.out" } });
+    if (words.length) {
+      intro.from(words, {
+        yPercent: 118, opacity: 0, filter: "blur(12px)",
+        stagger: 0.012, duration: 0.8,
+      }, 0);
+    }
+    if (layers.length) intro.from(layers, { y: 26, opacity: 0, stagger: 0.07, duration: 0.7 }, 0.08);
+    if (rule.length) {
+      intro.fromTo(rule, { scaleX: 0, transformOrigin: "left center" }, { scaleX: 1, duration: 0.8 }, 0.12);
+    }
+
+    // Obvious, one-time entrance for each featured left/right scene.
+    q("[data-cert-scene]").forEach((scene: HTMLElement) => {
+      const text = scene.querySelector<HTMLElement>("[data-cert-text]");
+      const media = scene.querySelector<HTMLElement>("[data-cert-media]");
+      if (!text || !media) return;
+      const reverse = scene.dataset.certScene === "reverse";
+      gsap.set([text, media], { opacity: 0 });
+      gsap.timeline({
+        scrollTrigger: { trigger: scene, start: "top 84%", once: true },
+      })
+        .fromTo(
+          media,
+          {
+            opacity: 0,
+            x: reverse ? -56 : 56,
+            clipPath: reverse
+              ? "inset(0% 100% 0% 0% round 16px)"
+              : "inset(0% 0% 0% 100% round 16px)",
+          },
+          {
+            opacity: 1,
+            x: 0,
+            clipPath: "inset(0% 0% 0% 0% round 16px)",
+            duration: 0.95,
+            ease: "power3.out",
+          },
+          0
+        )
+        .fromTo(
+          text,
+          { opacity: 0, y: 32 },
+          { opacity: 1, y: 0, duration: 0.8, ease: "power3.out" },
+          0.14
+        );
+    });
+
+    // The long record is two slides: scrolling moves horizontally to the next.
+    const slider = q(".record-slider")[0] as HTMLElement | undefined;
+    const track = q(".record-slider-track")[0] as HTMLElement | undefined;
+    const progress = q(".record-slider-progress span")[0] as HTMLElement | undefined;
+    if (slider && track) {
+      const slideTl = gsap.timeline({
+        scrollTrigger: {
+          trigger: slider,
+          start: "top top",
+          end: "+=100%",
+          scrub: simplify ? 0.2 : 0.8,
+          pin: true,
+          anticipatePin: 1,
+          invalidateOnRefresh: true,
+        },
+      });
+      slideTl.to(track, { xPercent: -50, ease: "none" }, 0);
+      if (progress) slideTl.fromTo(progress, { scaleX: 0 }, { scaleX: 1, ease: "none" }, 0);
+    }
+  }, []);
+
+  useStoryMotion(rootRef, setupHero);
+
+  // Image viewer: scroll-lock, Escape, focus trap and focus restoration.
+  useEffect(() => {
+    if (!activeCert) return;
+    lastFocusedRef.current = document.activeElement as HTMLElement | null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const focusTimer = window.setTimeout(() => {
+      closeRef.current?.focus();
+    }, 0);
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setActiveCert(null);
+        return;
+      }
+      if (e.key === "Tab" && dialogRef.current) {
+        const focusables = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+          )
+        ).filter((el) => el.offsetParent !== null);
+        if (!focusables.length) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("mousedown", onClick);
-    const t = setTimeout(() => issuerInputRef.current?.focus(), 0);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("mousedown", onClick);
-      clearTimeout(t);
-    };
-  }, [issuerOpen]);
 
-  const selectIssuer = (value: string) => {
-    setActiveIssuer(value);
-    setIssuerOpen(false);
-    setIssuerQuery("");
-  };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = prevOverflow;
+      lastFocusedRef.current?.focus?.();
+    };
+  }, [activeCert]);
+
+  const openViewer = (cert: Certificate) => setActiveCert(cert);
+  const closeViewer = () => setActiveCert(null);
 
   return (
-    <div ref={pageRef} className="page-offset">
-      <section className="container-grid pt-8 pb-10 sm:pt-12 sm:pb-14">
-        <div className="grid grid-cols-12 gap-6 items-end border-b border-[var(--border)] pb-8 sm:pb-10">
-          <div className="col-span-12 lg:col-span-8">
-            <h1 className="cert-reveal display text-[clamp(2.8rem,7vw,6rem)] leading-[0.96]">Credential <span className="text-[var(--accent-strong)]">archive</span></h1>
-          </div>
-          <p className="cert-reveal col-span-12 lg:col-span-4 text-[var(--foreground-muted)] text-lg leading-relaxed lg:pb-1">
-            {certificates.length}{" "}certifications from platforms and organisations I&apos;ve learned with.
-          </p>
-        </div>
-      </section>
-
-      <section className="container-grid pb-8 sm:pb-10">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[var(--border)] pb-5">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
-            <span className="text-label text-[var(--foreground-faint)]">{filtered.length} certificate{filtered.length !== 1 ? "s" : ""}</span>
-            <div ref={issuerRef} className="relative w-full sm:w-[320px]">
-              <button
-                type="button"
-                onClick={() => setIssuerOpen((v) => !v)}
-                aria-haspopup="listbox"
-                aria-expanded={issuerOpen}
-                className="w-full flex min-h-[44px] items-center justify-between gap-3 border border-[var(--border)] bg-transparent px-4 py-2.5 text-left text-sm text-[var(--foreground)] hover:border-[var(--border-strong)] transition-colors"
-              >
-                <span className={`truncate ${activeIssuer === "All" ? "text-[var(--foreground-muted)]" : "text-[var(--foreground)]"}`}>
-                  {activeIssuer === "All" ? "All issuers" : activeIssuer}
-                </span>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 text-[var(--foreground-faint)] transition-transform ${issuerOpen ? "rotate-180" : ""}`} aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-              </button>
-
-              <AnimatePresence>
-                {issuerOpen && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 4 }}
-                    transition={{ duration: 0.16 }}
-                    className="absolute left-0 right-0 z-30 mt-2 w-full border border-[var(--border)] bg-[color-mix(in_srgb,var(--surface-raised)_96%,transparent)] backdrop-blur-xl shadow-[0_16px_40px_rgb(var(--shadow-color)/0.12)]"
+    <div className="story-root">
+      <AtmosphereCanvas />
+      <div ref={rootRef} className="page-story page-offset">
+        <article aria-label="Certificates of Gabriel Nathanael Purba">
+          {/* ===== HERO ===== */}
+          <section data-page-hero className="cert-hero relative overflow-hidden">
+            <div
+              className="cert-hero-glow pointer-events-none absolute left-[-6%] bottom-[4%] h-[60vh] w-[48vw] rounded-full blur-3xl opacity-70"
+              aria-hidden="true"
+              data-parallax="24"
+              style={{ background: "radial-gradient(circle, color-mix(in srgb, var(--warm) 16%, transparent), transparent 70%)" }}
+            />
+            <div
+              className="cert-hero-seal pointer-events-none absolute right-[6%] top-[14%] h-[26vw] max-h-[22rem] w-[26vw] max-w-[22rem] rounded-full border border-[var(--border)] opacity-40"
+              aria-hidden="true"
+            >
+              <div className="absolute inset-[12%] rounded-full border border-dashed border-[var(--border-strong)]" />
+              <div className="absolute inset-[34%] rounded-full border border-[var(--border)]" />
+            </div>
+            <div className="cert-hero-stage pin-stage">
+              <div className="container relative flex min-h-svh flex-col justify-center py-20 sm:py-24">
+                <h1
+                  data-hero-title
+                  data-split="words"
+                  className="display vel-skew text-[clamp(3rem,9vw,8rem)] leading-[0.92] max-w-5xl"
+                >
+                  Certificates.
+                </h1>
+                <div data-hero-rule className="edge-rule my-8 sm:my-10" aria-hidden="true" />
+                <div className="grid grid-cols-12 gap-x-8 gap-y-8 items-end max-w-4xl">
+                  <p
+                    data-hero-el
+                    className="col-span-12 md:col-span-7 text-base sm:text-lg leading-relaxed text-[var(--foreground-muted)]"
                   >
-                    <div className="p-2 border-b border-[var(--border)]">
-                      <input
-                        ref={issuerInputRef}
-                        type="text"
-                        value={issuerQuery}
-                        onChange={(e) => setIssuerQuery(e.target.value)}
-                        placeholder="Search issuer..."
-                        className="w-full min-h-[44px] bg-transparent border border-[var(--border)] px-3 py-2 text-sm text-[var(--foreground)] placeholder:text-[var(--foreground-faint)] outline-none focus:border-[color-mix(in_srgb,var(--accent)_45%,var(--border))]"
-                      />
+                    Certificates from courses and hands-on learning.
+                  </p>
+                  <div
+                    data-hero-el
+                    className="col-span-12 md:col-span-5 flex flex-wrap items-end gap-x-10 gap-y-5 md:justify-end"
+                  >
+                    <div>
+                      <p className="text-label text-[var(--foreground-faint)] mb-1.5">Certificates</p>
+                      <p className="display text-[clamp(1.6rem,3vw,2.4rem)] leading-none">
+                        {certificates.length}
+                      </p>
                     </div>
-                    <ul role="listbox" aria-label="Issuers" className="max-h-[min(16rem,40dvh)] overflow-auto overscroll-contain py-1">
-                      <li>
-                        <button
-                          type="button"
-                          role="option"
-                          aria-selected={activeIssuer === "All"}
-                          onClick={() => selectIssuer("All")}
-                          className={`w-full text-left px-4 py-2.5 text-sm transition-colors ${activeIssuer === "All" ? "text-[var(--accent-strong)] bg-[color-mix(in_srgb,var(--accent-subtle)_35%,transparent)]" : "text-[var(--foreground-muted)] hover:text-[var(--foreground)] hover:bg-[color-mix(in_srgb,var(--surface)_55%,transparent)]"}`}
+                    <div>
+                      <p className="text-label text-[var(--foreground-faint)] mb-1.5">Issuers</p>
+                      <p className="display text-[clamp(1.6rem,3vw,2.4rem)] leading-none">
+                        {issuers.length}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {certificates.length > 0 ? (
+            <>
+              {/* ===== FEATURED — alternating left/right with entrance animation ===== */}
+              <section className="pb-8 sm:pb-12" aria-label="Featured certificates">
+                {proof.map((cert, index) => {
+                  const reverse = index % 2 === 1;
+                  return (
+                    <article
+                      key={cert.id}
+                      data-cert-scene={reverse ? "reverse" : "forward"}
+                      className="container-grid py-12 sm:py-16 lg:py-20 border-t border-[var(--border)]"
+                    >
+                      <div className="grid grid-cols-12 gap-8 lg:gap-12 items-center">
+                        <div
+                          data-cert-text
+                          className={`col-span-12 lg:col-span-5 flex flex-col gap-5 ${reverse ? "lg:order-2" : "lg:order-1"}`}
                         >
-                          All issuers
-                        </button>
-                      </li>
-                      {filteredIssuers.length > 0 ? (
-                        filteredIssuers.map((issuer) => (
-                          <li key={issuer}>
+                          <div className="flex items-center gap-4">
+                            <span className="text-label text-[var(--foreground-faint)]">{cert.year}</span>
+                            <span className="h-px flex-1 bg-[var(--border-strong)]" />
+                          </div>
+                          <h2 className="display text-[clamp(2rem,3.6vw,3.2rem)] leading-[1.02] tracking-[-0.02em] text-[var(--foreground)]">
+                            {cert.title}
+                          </h2>
+                          <p className="text-base text-[var(--foreground-muted)] leading-relaxed">
+                            Issued by <span className="text-[var(--foreground)]">{cert.issuer}</span>
+                          </p>
+                        </div>
+
+                        <div
+                          data-cert-media
+                          className={`col-span-12 lg:col-span-7 ${reverse ? "lg:order-1" : "lg:order-2"}`}
+                        >
+                          <motion.div
+                            whileHover={reduceMotion ? undefined : { scale: 1.015 }}
+                            transition={{ duration: 0.6, ease: easeOut }}
+                          >
                             <button
                               type="button"
-                              role="option"
-                              aria-selected={activeIssuer === issuer}
-                              onClick={() => selectIssuer(issuer)}
-                              className={`w-full text-left px-4 py-2.5 text-sm transition-colors ${activeIssuer === issuer ? "text-[var(--accent-strong)] bg-[color-mix(in_srgb,var(--accent-subtle)_35%,transparent)]" : "text-[var(--foreground-muted)] hover:text-[var(--foreground)] hover:bg-[color-mix(in_srgb,var(--surface)_55%,transparent)]"}`}
+                              onClick={() => openViewer(cert)}
+                              className="group block w-full text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                              aria-label={`Open certificate image: ${cert.title}`}
                             >
-                              {issuer}
+                              <div className="relative overflow-hidden bg-[color-mix(in_srgb,var(--surface)_40%,transparent)] border border-[var(--border)]">
+                                <div
+                                  className="pointer-events-none absolute inset-[-20%] opacity-70"
+                                  aria-hidden="true"
+                                  data-parallax="18"
+                                  style={{ background: "radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 65%)" }}
+                                />
+                                <div className="relative aspect-[16/9]">
+                                  <Image
+                                    src={cert.image}
+                                    alt={`${cert.title} — ${cert.issuer} (${cert.year})`}
+                                    fill
+                                    priority={index === 0}
+                                    className="object-contain p-4 sm:p-6"
+                                    sizes="(max-width: 1024px) 100vw, 66vw"
+                                  />
+                                </div>
+                              </div>
                             </button>
-                          </li>
-                        ))
-                      ) : (
-                        <li className="px-4 py-3 text-sm text-[var(--foreground-faint)]">No issuer found</li>
-                      )}
-                    </ul>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          </div>
-          {activeIssuer !== "All" && (
-            <button onClick={() => selectIssuer("All")} className="inline-flex min-h-[44px] items-center self-start sm:self-auto text-label text-[var(--foreground-muted)] hover:text-[var(--accent)] transition-colors">
-              Clear filter
-            </button>
-          )}
-        </div>
-      </section>
+                          </motion.div>
+                                                  </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </section>
 
-      <section className="container-grid pb-16 sm:pb-24">
-        <AnimatePresence mode="wait">
-          {paginated.length > 0 ? (
-          <motion.div key={`${activeIssuer}-${currentPage}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-6 gap-y-10 sm:gap-x-8 sm:gap-y-12">
-            {paginated.map((cert, i) => (
-              <motion.button key={cert.id} initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, delay: i * 0.04, ease: [0.16, 1, 0.3, 1] }} className="group text-left w-full flex flex-col" onClick={() => setLightbox(cert)}>
-                <div className="relative h-44 sm:h-48 bg-[color-mix(in_srgb,var(--surface)_35%,transparent)] overflow-hidden">
-                  <Image src={cert.image} alt={cert.title} fill className="object-contain p-4 transition-transform duration-700 ease-[var(--ease-out)] group-hover:scale-[1.03]" sizes="(max-width:640px) 100vw, (max-width:1024px) 50vw, 25vw" />
-                </div>
-                <div className="pt-4 border-t border-[var(--border)] mt-3">
-                  <h3 className="font-semibold text-[0.98rem] leading-snug tracking-[-0.01em] text-[var(--foreground)] group-hover:text-[var(--accent-strong)] transition-colors mb-1.5">{cert.title}</h3>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs text-[var(--foreground-muted)] truncate">{cert.issuer}</span>
-                    <span className="text-label text-[var(--foreground-faint)] shrink-0">{cert.year}</span>
+              {ledger.length > 0 && (
+                <section
+                  className={`record-slider${reduceMotion ? " record-slider-static" : ""}`}
+                  aria-label="More certificates"
+                >
+                  <div className="record-slider-stage">
+                    <div className="container w-full">
+                      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border)] pb-4 mb-5">
+                        <h2
+                          data-split="words"
+                          data-split-scroll
+                          className="display text-[clamp(2rem,4vw,3.2rem)] leading-[1] tracking-[-0.02em]"
+                        >
+                          More certificates
+                        </h2>
+                        <p className="text-label text-[var(--foreground-faint)]">
+                          {ledger.length} certificates
+                        </p>
+                      </div>
+                      <div className="record-slider-viewport">
+                        <div className="record-slider-track">
+                          {galleryRows.map((slide, slideIndex) => (
+                            <div className="record-slide" key={slideIndex}>
+                              {slide.map((cert) => (
+                                <button
+                                  key={cert.id}
+                                  type="button"
+                                  onClick={() => openViewer(cert)}
+                                  className="record-row"
+                                  aria-label={`Inspect certificate: ${cert.title} by ${cert.issuer}, ${cert.year}`}
+                                >
+                                  <span className="record-row-thumb record-row-thumb-contain">
+                                    <Image
+                                      src={cert.image}
+                                      alt=""
+                                      fill
+                                      className="object-contain"
+                                      sizes="(max-width: 768px) 20vw, 12vw"
+                                    />
+                                  </span>
+                                  <span className="record-row-main">
+                                    <span className="record-row-title">{cert.title}</span>
+                                    <span className="record-row-meta">{cert.issuer}</span>
+                                  </span>
+                                  <span className="flex items-center gap-4">
+                                    <span className="text-label text-[var(--foreground-faint)]">{cert.year}</span>
+                                    <span className="record-row-arrow" aria-hidden="true">↗</span>
+                                  </span>
+                                </button>
+                              ))}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="record-slider-progress" aria-hidden="true"><span /></div>
+                    </div>
                   </div>
-                </div>
-              </motion.button>
-            ))}
-          </motion.div>
-          ) : (
-            <motion.div key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="py-20 text-center border-t border-b border-[var(--border)]">
-              <p className="text-[var(--foreground-muted)] mb-2">
-                {certificates.length === 0 ? "No certificates to show yet." : <>No certificates found for <span className="text-[var(--accent)] font-medium">{activeIssuer}</span>.</>}
-              </p>
-              {certificates.length > 0 && activeIssuer !== "All" && (
-                <button onClick={() => setActiveIssuer("All")} className="inline-flex min-h-[44px] items-center justify-center text-sm font-medium text-[var(--foreground)] underline underline-offset-4 hover:text-[var(--accent)] transition-colors mt-2 px-2">Clear filter</button>
+                </section>
               )}
-            </motion.div>
-          )}
-        </AnimatePresence>
+            </>
+          ) : null}
 
-        {totalPages > 1 && (
-          <div className="flex items-center justify-between mt-12 pt-6 border-t border-[var(--border)] gap-4 flex-wrap">
-            <span className="text-label text-[var(--foreground-faint)]">{(currentPage - 1) * ITEMS_PER_PAGE + 1}–{Math.min(currentPage * ITEMS_PER_PAGE, filtered.length)} of {filtered.length}</span>
-            <div className="flex items-center gap-2 flex-wrap justify-end max-w-full">
-              <button onClick={() => setCurrentPage((p) => Math.max(1, p - 1))} disabled={currentPage === 1} className="h-9 w-9 shrink-0 text-[var(--foreground-muted)] disabled:opacity-30 hover:text-[var(--foreground)] transition-colors" aria-label="Previous page">‹</button>
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                <button key={p} onClick={() => setCurrentPage(p)} className={`h-9 w-9 shrink-0 text-sm font-medium transition-colors border-b ${currentPage === p ? "text-[var(--accent-strong)] border-[var(--accent)]" : "text-[var(--foreground-muted)] border-transparent hover:text-[var(--foreground)]"}`} aria-label={`Page ${p}`} aria-current={currentPage === p ? "page" : undefined}>{p}</button>
-              ))}
-              <button onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="h-9 w-9 shrink-0 text-[var(--foreground-muted)] disabled:opacity-30 hover:text-[var(--foreground)] transition-colors" aria-label="Next page">›</button>
+
+                    <section className="container-grid pb-6" aria-label="Next steps">
+            <div className="grid grid-cols-12 gap-6 items-end border-t border-[var(--border)] pt-9">
+              <div className="col-span-12 lg:col-span-8">
+                <p className="pull-statement text-[clamp(1.6rem,3.2vw,2.8rem)] max-w-3xl">
+                  Have a question? Get in touch.
+                </p>
+              </div>
+              <div className="col-span-12 lg:col-span-4 flex flex-wrap gap-x-6 gap-y-2 lg:justify-end">
+                <Link href="/contact" className="explore-link">
+                  Contact me <span className="explore-arrow" aria-hidden="true">↗</span>
+                </Link>
+                <Link href="/project" className="explore-link">
+                  Back to projects <span className="explore-arrow" aria-hidden="true">↗</span>
+                </Link>
+              </div>
             </div>
-          </div>
-        )}
-      </section>
+          </section>
 
-      <AnimatePresence>
-        {lightbox && (
-          <motion.div className="fixed inset-0 z-50 overflow-y-auto" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setLightbox(null)}>
-            <div className="fixed inset-0 bg-[var(--overlay)] backdrop-blur-sm" />
-            <div className="flex min-h-full items-center justify-center p-4 sm:p-6">
-              <motion.div className="relative z-10 my-4 w-full max-w-2xl rounded-[24px] border border-[var(--border)] bg-[color-mix(in_srgb,var(--surface-raised)_95%,transparent)] overflow-hidden" initial={{ scale: 0.96, y: 16, opacity: 0 }} animate={{ scale: 1, y: 0, opacity: 1 }} exit={{ scale: 0.96, y: 12, opacity: 0 }} transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={lightbox.title}>
-                <div className="relative h-[min(16rem,40dvh)] sm:h-96 bg-[color-mix(in_srgb,var(--surface)_55%,transparent)]">
-                  <Image src={lightbox.image} alt={lightbox.title} fill className="object-contain p-4 sm:p-5" sizes="(max-width: 640px) calc(100vw - 2rem), 672px" />
-                </div>
-                <div className="p-5 sm:p-6 flex items-start justify-between gap-4">
-                  <div className="min-w-0">
-                    <h3 className="text-xl font-semibold tracking-[-0.02em] text-[var(--foreground)] mb-1 break-words">{lightbox.title}</h3>
-                    <p className="text-[var(--foreground-muted)] break-words">{lightbox.issuer} · {lightbox.year}</p>
-                  </div>
-                  <button onClick={() => setLightbox(null)} className="h-11 w-11 shrink-0 inline-flex items-center justify-center rounded-xl border border-[var(--border)] text-[var(--foreground-muted)] hover:text-[var(--foreground)] transition-colors" aria-label="Close">
-                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg>
-                  </button>
-                </div>
-              </motion.div>
+<PageFlowFooter currentHref="/certificates" />
+        </article>
+      </div>
+
+      {/* Image viewer / lightbox */}
+      {activeCert ? (
+        <motion.div
+          key="certificate-viewer"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+          initial={reduceMotion ? { opacity: 1 } : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: reduceMotion ? 0 : 0.25 }}
+          onClick={closeViewer}
+          role="presentation"
+        >
+          <div
+            className="absolute inset-0 bg-[var(--overlay)] backdrop-blur-sm"
+            aria-hidden="true"
+          />
+          <motion.div
+            key="certificate-viewer-panel"
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${activeCert.title} certificate`}
+            initial={
+              reduceMotion
+                ? { opacity: 1 }
+                : { opacity: 0, y: 24, scale: 0.985, filter: "blur(8px)" }
+            }
+            animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
+            transition={{ duration: reduceMotion ? 0 : 0.4, ease: easeOut }}
+            onClick={(e) => e.stopPropagation()}
+            className="relative z-10 w-full max-w-5xl max-h-[90vh] overflow-hidden border border-[var(--border)] bg-[color-mix(in_srgb,var(--surface-raised)_96%,transparent)] shadow-[0_30px_90px_-30px_rgb(var(--shadow-color,0_0_0)/0.5)] flex flex-col"
+          >
+            <div className="flex items-start justify-between gap-4 px-4 sm:px-6 py-4 border-b border-[var(--border)] bg-[color-mix(in_srgb,var(--surface-raised)_92%,transparent)]">
+              <div className="min-w-0">
+                <h3 className="text-base sm:text-lg font-semibold tracking-[-0.01em] text-[var(--foreground)] leading-snug break-words">
+                  {activeCert.title}
+                </h3>
+                <p className="text-sm text-[var(--foreground-muted)] mt-0.5 break-words">
+                  {activeCert.issuer} · {activeCert.year}
+                </p>
+              </div>
+              <button
+                ref={closeRef}
+                type="button"
+                onClick={closeViewer}
+                className="h-11 w-11 shrink-0 inline-flex items-center justify-center rounded-xl border border-[var(--border)] text-[var(--foreground-muted)] hover:text-[var(--foreground)] hover:border-[var(--border-strong)] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                aria-label="Close certificate viewer"
+              >
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                  <path d="M2 2l10 10M12 2L2 12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                </svg>
+              </button>
+            </div>
+            <div className="relative flex-1 min-h-0 bg-[color-mix(in_srgb,var(--surface)_55%,transparent)]">
+              <div className="relative w-full h-[min(70vh,44rem)]">
+                <Image
+                  src={activeCert.image}
+                  alt={`${activeCert.title} — ${activeCert.issuer} certificate, ${activeCert.year}`}
+                  fill
+                  className="object-contain p-4 sm:p-6 md:p-8"
+                  sizes="(max-width: 1024px) 100vw, 1024px"
+                  priority
+                />
+              </div>
             </div>
           </motion.div>
-        )}
-      </AnimatePresence>
+        </motion.div>
+      ) : null}
     </div>
   );
 }
