@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { usePrefersReducedMotion } from "@/components/motion/usePrefersReducedMotion";
 import type { Experience } from "@/lib/contentful/types";
 import { TechStack } from "@/components/sections/TechStack";
@@ -76,35 +77,58 @@ export function AboutPageClient({ photo, resume, currentJobs }: Props) {
 
   const setupHero = useCallback((api: StoryMotionApi) => {
     const { gsap, q, reduce } = api;
-    const stage = q(".about-hero-stage")[0];
-    if (!stage || reduce) return;
+    const hero = q("[data-page-hero]")[0];
+    if (!hero || reduce) return;
 
-    const words = q("[data-hero-title] .word");
+    const heading = q("[data-hero-title]")[0];
     const layers = q(".about-hero [data-hero-el]");
     const rule = q("[data-hero-rule]");
     const plates = q(".portrait-plate");
+    const driftCopy = q(".about-hero [data-hero-el]:not(figure)");
 
-    // Readable on load: a short, non-scrubbed entrance — never hidden by scroll.
+    // Deterministic, flash-free intro. Opacity stays 1 in BOTH the from and
+    // to states, so what SSR paints is exactly what hydration starts from —
+    // no "visible → hidden → replay" flash and no `.from()` end-value capture
+    // (the old bug that left the status/CTA stuck at 0). From-states are set
+    // synchronously by the explicit `fromTo` calls. Calm ~0.9–1.0s durations
+    // with a gentle stagger keep the reveal unrushed (the old 0.6–0.65s beats
+    // settled in <400ms and felt snappy). Only transform/filter move — never
+    // content visibility.
     const intro = gsap.timeline({ defaults: { ease: "power3.out" } });
-    if (words.length) {
-      intro.from(words, {
-        yPercent: 110, opacity: 0, filter: "blur(12px)",
-        stagger: 0.014, duration: 0.8,
-      }, 0);
+    if (heading) {
+      intro.fromTo(heading,
+        { opacity: 1, y: 18, filter: "blur(6px)" },
+        { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.95 }, 0);
     }
-    if (layers.length) intro.from(layers, { y: 28, opacity: 0, stagger: 0.07, duration: 0.7 }, 0.08);
-    if (rule.length) {
-      intro.fromTo(rule, { scaleX: 0, transformOrigin: "left center" }, { scaleX: 1, duration: 0.8 }, 0.12);
+    if (layers.length) {
+      intro.fromTo(layers,
+        { opacity: 1, y: 14 },
+        { opacity: 1, y: 0, stagger: 0.1, duration: 0.9 }, 0.08);
     }
     if (plates.length) {
-      intro.fromTo(
-        plates,
-        { opacity: 0, y: 40, clipPath: "inset(12% 0% 12% 0% round 18px)" },
-        { opacity: 1, y: 0, clipPath: "inset(0% 0% 0% 0% round 18px)", stagger: 0.08, duration: 0.85 },
-        0.1
-      );
+      intro.fromTo(plates,
+        { opacity: 1, y: 22 },
+        { opacity: 1, y: 0, stagger: 0.1, duration: 1.0 }, 0.06);
     }
 
+    // If the hero leaves the viewport mid-intro, jump straight to the end so
+    // no reveal finishes off-screen. No pin: scroll stays smooth.
+    ScrollTrigger.create({
+      trigger: hero,
+      start: "bottom top",
+      once: true,
+      onLeave: () => intro.progress(1),
+      onEnterBack: () => intro.progress(1),
+    });
+
+    // Gentle scroll-driven beat across the hero's natural scroll range.
+    // yPercent/xPercent only — never touches the intro's opacity/y props.
+    const drift = gsap.timeline({
+      scrollTrigger: { trigger: hero, start: "top top", end: "bottom top", scrub: 0.6 },
+    });
+    if (rule.length) drift.to(rule, { xPercent: 3, ease: "none" }, 0);
+    if (plates.length) drift.to(plates, { yPercent: -8, ease: "none" }, 0);
+    if (driftCopy.length) drift.to(driftCopy, { yPercent: -6, ease: "none" }, 0);
   }, []);
 
   useStoryMotion(pageRef, setupHero);
@@ -138,30 +162,18 @@ export function AboutPageClient({ photo, resume, currentJobs }: Props) {
                       I&apos;m Gabriel Nathanael Purba — a software engineer focused on building
                       clear, reliable digital products end to end.
                     </p>
-                    <motion.div
-                      data-hero-el
-                      initial={reduceMotion ? false : { opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.7, delay: 0.25 }}
-                      className="mt-7 inline-flex items-center gap-2.5"
-                    >
+                    <div data-hero-el className="mt-7 inline-flex items-center gap-2.5">
                       <span className="relative flex h-2 w-2" aria-hidden="true">
                         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[var(--accent)] opacity-45" />
                         <span className="relative inline-flex rounded-full h-2 w-2 bg-[var(--accent)]" />
                       </span>
                       <span className="text-sm text-[var(--foreground-muted)]">Open to opportunities</span>
-                    </motion.div>
-                    <motion.div
-                      data-hero-el
-                      initial={reduceMotion ? false : { opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.7, delay: 0.38 }}
-                      className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm"
-                    >
+                    </div>
+                    <div data-hero-el className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
                       <Link href="/experience" className="explore-link">
                         See my experience <span className="explore-arrow" aria-hidden="true">↗</span>
                       </Link>
-                    </motion.div>
+                    </div>
                   </div>
 
                   <div className="col-span-12 lg:col-span-5">
@@ -249,8 +261,9 @@ export function AboutPageClient({ photo, resume, currentJobs }: Props) {
                       {currentJobs.map((job) => (
                         <motion.li
                           key={job.id}
-                          data-from="left"
-                          data-clip="left"
+                          data-from="bottom"
+                          data-start="top 90%"
+                          data-end="top 55%"
                           whileHover={canHover ? { x: 8 } : undefined}
                           transition={{ duration: 0.35 }}
                           className="grid grid-cols-12 gap-x-4 gap-y-1 py-3 sm:py-4 border-b border-[var(--border)] first:pt-0 last:border-b-0 last:pb-0"
@@ -353,8 +366,8 @@ export function AboutPageClient({ photo, resume, currentJobs }: Props) {
                   data-from="right"
                   className="col-span-12 lg:col-span-6 text-[var(--foreground-muted)] text-base sm:text-lg leading-relaxed max-w-2xl lg:justify-self-end"
                 >
-                  A few principles that shape how I learn, build, and ship — kept simple,
-                  practiced often, and refined through <span className="accent-word">real projects</span>.
+                  How I learn, build, and ship. Simple habits, sharpened by{" "}
+                  <span className="accent-word">real projects</span>.
                 </p>
               </div>
 
@@ -382,8 +395,9 @@ export function AboutPageClient({ photo, resume, currentJobs }: Props) {
                           </span>
                           <motion.span
                             aria-hidden="true"
+                            initial={false}
                             animate={{ rotate: open ? 45 : 0 }}
-                            transition={{ duration: 0.35, ease }}
+                            transition={{ duration: 0.5, ease }}
                             className="mt-1 inline-block text-xl text-[var(--foreground-faint)]"
                           >
                             +
@@ -398,7 +412,7 @@ export function AboutPageClient({ photo, resume, currentJobs }: Props) {
                             initial={{ height: 0, opacity: 0 }}
                             animate={{ height: "auto", opacity: 1 }}
                             exit={{ height: 0, opacity: 0 }}
-                            transition={{ duration: 0.4, ease }}
+                            transition={{ duration: 0.55, ease }}
                             className="overflow-hidden"
                           >
                             <div className="grid grid-cols-12 gap-4 sm:gap-8 pb-7">

@@ -21,15 +21,15 @@ export const FLOW_STEPS: FlowStep[] = [
     id: "home",
     href: "/",
     label: "Home",
-    descriptor: "Start here — the directory to everything.",
-    closing: "Every good project begins with a note.",
+    descriptor: "A story told in scenes — scroll to meet the person, the work, and the ideas behind it.",
+    closing: "It starts with the person behind it all.",
   },
   {
     id: "about",
     href: "/about",
     label: "About",
     descriptor: "The person behind the work — story, principles, and where things stand now.",
-    closing: "The work is where these ideas take shape.",
+    closing: "The path that led here is next.",
   },
   {
     id: "experience",
@@ -50,14 +50,14 @@ export const FLOW_STEPS: FlowStep[] = [
     href: "/certificates",
     label: "Certificates",
     descriptor: "Verified learning, inspectable one certificate at a time.",
-    closing: "Have a question? Get in touch.",
+    closing: "Behind every certificate is a person worth meeting.",
   },
   {
     id: "contact",
     href: "/contact",
     label: "Contact",
     descriptor: "Start a conversation.",
-    closing: "Have a question? Get in touch.",
+    closing: "That is the whole story — begin again whenever you like.",
   },
 ];
 

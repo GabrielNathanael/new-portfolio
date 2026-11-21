@@ -1,57 +1,134 @@
 "use client";
 
-import { motion, AnimatePresence } from "framer-motion";
-import { usePathname } from "next/navigation";
+import { AnimatePresence, motion, useAnimationControls } from "framer-motion";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { usePrefersReducedMotion } from "@/components/motion/usePrefersReducedMotion";
 
 interface PageTransitionProps {
   children: React.ReactNode;
 }
 
-const variants = {
-  initial: { opacity: 0, y: 20 },
-  enter: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.55, ease: [0.16, 1, 0.3, 1] },
-  },
-  exit: {
-    opacity: 0,
-    y: -12,
-    transition: { duration: 0.3, ease: [0.7, 0, 1, 0.3] },
-  },
-};
+const COVER_S = 0.32;
+const REVEAL_S = 0.42;
+const EASE = [0.4, 0, 0.2, 1] as const;
 
-// Overlay swipe
-const overlayVariants = {
-  initial: { scaleY: 0, transformOrigin: "bottom" },
-  enter: {
-    scaleY: [0, 1, 1, 0],
-    transformOrigin: ["bottom", "bottom", "top", "top"],
-    transition: { duration: 0.9, times: [0, 0.4, 0.5, 1], ease: "easeInOut" },
-  },
+/* Opacity-only content change. No transform on this wrapper: a transformed
+   ancestor would turn every `position: fixed` layer inside a page (atmosphere
+   canvases, pinned frames) into an absolutely-positioned child. */
+const contentVariants = {
+  initial: { opacity: 0 },
+  enter: { opacity: 1, transition: { duration: 0.3, ease: "easeOut" } },
+  exit: { opacity: 0, transition: { duration: 0.2, ease: "easeIn" } },
 };
 
 export function PageTransition({ children }: PageTransitionProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const reduceMotion = usePrefersReducedMotion();
+  const controls = useAnimationControls();
+
+  const [revealing, setRevealing] = useState(false);
+  const pending = useRef(false);
+  const navigating = useRef(false);
+  const safety = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  /* Reveal only AFTER the new route has committed (i.e. after scroll reset). */
+  const reveal = useCallback(() => {
+    if (!pending.current) return;
+    pending.current = false;
+    if (safety.current) clearTimeout(safety.current);
+    setRevealing(true);
+    controls
+      .start({ scaleY: 0, opacity: 0, transition: { duration: REVEAL_S, ease: EASE } })
+      .then(() => setRevealing(false));
+  }, [controls]);
+
+  useEffect(() => {
+    reveal();
+  }, [pathname, reveal]);
+
+  /* Cover first, THEN push. The old page (and its scroll position) stays put
+     until the overlay is fully opaque, so the jump to top is never visible. */
+  const navigate = useCallback(
+    (href: string) => {
+      if (reduceMotion) {
+        router.push(href);
+        return;
+      }
+      if (navigating.current) return;
+      navigating.current = true;
+      setRevealing(false);
+      controls
+        .start({ scaleY: 1, opacity: 1, transition: { duration: COVER_S, ease: EASE } })
+        .then(() => {
+          pending.current = true;
+          router.push(href);
+          // Defensive: never leave the screen covered if pathname never changes.
+          safety.current = setTimeout(reveal, 1500);
+          navigating.current = false;
+        });
+    },
+    [reduceMotion, router, controls, reveal]
+  );
+
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const anchor = (e.target as HTMLElement).closest("a");
+      if (!anchor) return;
+      const raw = anchor.getAttribute("href");
+      if (!raw || raw.startsWith("#") || anchor.hasAttribute("download")) return;
+      if (anchor.target && anchor.target !== "_self") return;
+
+      let url: URL;
+      try {
+        url = new URL(raw, location.href);
+      } catch {
+        return;
+      }
+      if (url.origin !== location.origin) return;
+      // A same-route click can't change pathname -> reveal would never fire.
+      if (url.pathname === pathname && !url.search && !url.hash) return;
+
+      // Next's <Link> bails out when defaultPrevented is set, so no double push.
+      // We intentionally do NOT stopPropagation: ProgressBar's listener still runs.
+      e.preventDefault();
+      navigate(url.pathname + url.search + url.hash);
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, [navigate, pathname]);
+
+  useEffect(() => () => {
+    if (safety.current) clearTimeout(safety.current);
+  }, []);
 
   return (
     <>
-      <AnimatePresence mode="wait">
-        <motion.div key={pathname} variants={variants} initial="initial" animate="enter" exit="exit" className="flex-1 flex flex-col">
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={pathname}
+          variants={reduceMotion ? undefined : contentVariants}
+          initial={reduceMotion ? false : "initial"}
+          animate={reduceMotion ? undefined : "enter"}
+          exit={reduceMotion ? undefined : "exit"}
+        >
           {children}
         </motion.div>
       </AnimatePresence>
 
-      {/* Vermillion swipe overlay */}
-      <AnimatePresence>
+      {/* No MotionConfig / useReducedMotion -> no framer-motion reduced-motion notice.
+          Reduced-motion users get an instant router push and no overlay at all. */}
+      {!reduceMotion ? (
         <motion.div
-          key={`overlay-${pathname}`}
           className="page-transition-overlay"
-          variants={overlayVariants}
-          initial="initial"
-          animate="enter"
+          style={{ transformOrigin: revealing ? "top" : "bottom" }}
+          initial={{ scaleY: 0, opacity: 0 }}
+          animate={controls}
+          aria-hidden="true"
         />
-      </AnimatePresence>
+      ) : null}
     </>
   );
 }

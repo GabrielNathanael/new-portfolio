@@ -21,6 +21,13 @@ interface ProjectPageClientProps {
 }
 
 const ease = [0.16, 1, 0.3, 1] as const;
+
+/** Two archive/feature images are the LCP candidates on this page. */
+function isLcpProject(project: Project): boolean {
+  const src = project.image || "";
+  return src.includes("569shots_so.webp") || src.includes("seoanalyzer.png");
+}
+
 /** Keep card/scene descriptions scannable; the modal shows the full text. */
 function shortDescription(text: string, max = 180): string {
   if (!text || text.length <= max) return text;
@@ -77,7 +84,7 @@ function ProjectModal({
         initial={reduce ? false : { opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={reduce ? undefined : { opacity: 0 }}
-        transition={{ duration: reduce ? 0 : 0.25 }}
+        transition={{ duration: reduce ? 0 : 0.3 }}
         onClick={onClose}
         aria-hidden="true"
       />
@@ -104,7 +111,7 @@ function ProjectModal({
               <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
             </button>
             <div className="relative min-h-[240px] md:min-h-[480px] bg-[color-mix(in_srgb,var(--surface)_55%,transparent)] p-4 sm:p-7 flex items-center justify-center overflow-hidden">
-              <Image src={project.image} alt={project.title} fill className="object-contain p-4 sm:p-7" sizes="(max-width: 768px) 100vw, 55vw" priority />
+              <Image src={project.image} alt={project.title} fill className="object-contain p-4 sm:p-7" sizes="(max-width: 768px) 100vw, 55vw" priority loading="eager" fetchPriority="high" />
             </div>
             <div className="p-6 sm:p-8 flex flex-col gap-4 overflow-y-auto">
               <div className="flex items-center gap-3 flex-wrap pr-12">
@@ -151,20 +158,58 @@ export function ProjectPageClient({
     const { gsap, q, reduce } = api;
     if (reduce) return;
 
-    // Short, non-scrub entrance so the opening is readable on load.
-    const words = q("[data-hero-title] .word");
+    const heroSection = q("[data-page-hero]")[0];
+    const heading = q("[data-hero-title]")[0];
     const layers = q(".project-hero [data-hero-el]");
     const rule = q("[data-hero-rule]");
+
+    // Flash-free, deterministic intro: opacity is 1 in BOTH the from and to
+    // states (the about/contact approach), so the first SSR frame matches
+    // hydration exactly — no complete → hidden → replay cycle. From-states are
+    // applied synchronously by fromTo and only transform/filter ever change.
     const intro = gsap.timeline({ defaults: { ease: "power3.out" } });
-    if (words.length) {
-      intro.from(words, {
-        yPercent: 118, opacity: 0, filter: "blur(12px)",
-        stagger: 0.012, duration: 0.8,
-      }, 0);
+    if (heading) {
+      intro.fromTo(heading,
+        { opacity: 1, y: 16, filter: "blur(6px)" },
+        { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.95 }, 0);
     }
-    if (layers.length) intro.from(layers, { y: 28, opacity: 0, stagger: 0.07, duration: 0.7 }, 0.08);
+    if (layers.length) {
+      intro.fromTo(layers,
+        { opacity: 1, y: 14 },
+        { opacity: 1, y: 0, stagger: 0.07, duration: 0.9 }, 0.08);
+    }
     if (rule.length) {
-      intro.fromTo(rule, { scaleX: 0, transformOrigin: "left center" }, { scaleX: 1, duration: 0.8 }, 0.12);
+      intro.fromTo(rule,
+        { opacity: 1, scaleX: 0, transformOrigin: "left center" },
+        { opacity: 1, scaleX: 1, duration: 0.95 }, 0.08);
+    }
+
+    // Finish off-screen in either scroll direction — no reveal left incomplete.
+    if (heroSection) {
+      ScrollTrigger.create({
+        trigger: heroSection,
+        start: "bottom top",
+        once: true,
+        onLeave: () => intro.progress(1),
+        onEnterBack: () => intro.progress(1),
+      });
+    }
+
+    // Scroll-driven beat: transform/opacity on decorative layers only, no pin
+    // and no conflict with the intro's y/scaleX properties.
+    if (heroSection) {
+      const glow = q(".project-hero-glow");
+      const drift = gsap.timeline({
+        scrollTrigger: {
+          trigger: heroSection,
+          start: "top top",
+          end: "bottom top",
+          scrub: 0.6,
+        },
+      });
+      if (glow.length) drift.to(glow, { xPercent: -6, scale: 1.06, ease: "none" }, 0);
+      if (rule.length) drift.to(rule, { xPercent: 2, ease: "none" }, 0);
+      if (layers.length) drift.to(layers, { yPercent: -6, ease: "none" }, 0);
     }
 
     // Left/right editorial scenes with the same entrance language as the
@@ -191,7 +236,7 @@ export function ProjectPageClient({
             opacity: 1,
             x: 0,
             clipPath: "inset(0% 0% 0% 0% round 18px)",
-            duration: 0.95,
+            duration: 1,
             ease: "power3.out",
           },
           0
@@ -199,7 +244,7 @@ export function ProjectPageClient({
         .fromTo(
           text,
           { opacity: 0, y: 32 },
-          { opacity: 1, y: 0, duration: 0.8, ease: "power3.out" },
+          { opacity: 1, y: 0, duration: 0.9, ease: "power3.out" },
           0.14
         );
     });
@@ -208,7 +253,9 @@ export function ProjectPageClient({
     // slides would not fit the pinned viewport.
   }, []);
 
-  useStoryMotion(rootRef, setupHero);
+  // Native scroll keeps ScrollTrigger's snap authoritative (no Lenis inertia
+  // fighting the snap tween) — same stable arrangement as the experience reel.
+  useStoryMotion(rootRef, setupHero, { lenis: false });
 
   /**
    * The archive is two scroll-driven slides. On every desktop viewport
@@ -249,16 +296,25 @@ export function ProjectPageClient({
           return () => section.classList.remove("record-slider-native");
         }
         setMode("pin");
-        const scrub = window.matchMedia("(pointer: coarse)").matches ? 0.55 : 0.8;
+        // Snap owns the scroll once the wheel stops: settle on either slide
+        // end (0 or 1) instead of parking mid-track and cutting row titles.
         const tl = gsap.timeline({
           scrollTrigger: {
             trigger: section,
             start: "top top",
             end: "+=100%",
-            scrub,
+            scrub: true,
             pin: true,
             anticipatePin: 1,
             invalidateOnRefresh: true,
+            snap: {
+              snapTo: (value: number) => Math.round(value),
+              duration: { min: 0.35, max: 0.45 },
+              delay: 0.05,
+              ease: "power2.inOut",
+              directional: false,
+              inertia: false,
+            },
           },
         });
         tl.to(track, { xPercent: -50, ease: "none" }, 0);
@@ -289,11 +345,7 @@ export function ProjectPageClient({
 
     // Pin on first paint; a font-ready refresh only re-measures final metrics.
     setup();
-    if (typeof document !== "undefined" && document.fonts?.ready) {
-      document.fonts.ready.then(() => {
-        if (!cancelled) ScrollTrigger.refresh();
-      });
-    }
+    // ScrollTrigger refresh is coordinated by useStoryMotion's fonts.ready.
 
     return () => {
       cancelled = true;
@@ -396,8 +448,9 @@ export function ProjectPageClient({
                                   src={project.image}
                                   alt={project.title}
                                   fill
-                                  priority={index === 0}
-                                  fetchPriority={index === 0 ? "high" : "auto"}
+                                  priority={index === 0 || isLcpProject(project)}
+                                  loading={isLcpProject(project) ? "eager" : undefined}
+                                  fetchPriority={isLcpProject(project) || index === 0 ? "high" : "auto"}
                                   className="object-cover"
                                   sizes="(max-width: 1024px) 100vw, 58vw"
                                 />
@@ -515,6 +568,8 @@ export function ProjectPageClient({
                                         src={project.image}
                                         alt=""
                                         fill
+                                        loading={isLcpProject(project) ? "eager" : undefined}
+                                        fetchPriority={isLcpProject(project) ? "high" : undefined}
                                         className="object-contain p-1"
                                         sizes="(max-width: 639px) 96px, 168px"
                                       />

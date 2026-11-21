@@ -189,7 +189,7 @@
 /* Home hero primitives (required by GSAP/ScrollTrigger) */
 .site-shell { position: relative; min-height: 100svh; isolation: isolate; }
 .atmo-canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
-.hero-pin { position: relative; height: 260svh; min-height: 200svh; }
+.hero-pin { position: relative; height: 180svh; min-height: 150svh; }
 .hero-sticky { position: sticky; top: 0; height: 100svh; overflow: clip; }
 .hero-stage-inner { position: relative; width: 100%; height: 100%; }
 /* Promote the scaled full-screen gradient layers: without this, Chrome's
@@ -200,13 +200,21 @@
    scrolling. GSAP reveals the title words / meta / side from the pinned,
    scrubbed timeline. Reduced-motion opts out and shows everything at once. */
 .hero-title, .hero-meta, .hero-cta, .hero-side { opacity: 0; }
+/* Hidden content must not be clickable or tabbable until it is revealed. */
+.hero-meta, .hero-cta, .hero-side { visibility: hidden; pointer-events: none; }
+.hero-pin.hero-ready .hero-meta,
+.hero-pin.hero-ready .hero-cta,
+.hero-pin.hero-ready .hero-side { visibility: visible; pointer-events: auto; }
+.hero-bg-wash { opacity: 0.08; }
+.hero-band-left, .hero-band-right, .hero-band-top, .hero-band-bottom { opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
   .hero-title, .hero-meta, .hero-cta, .hero-side { opacity: 1; }
+  .hero-meta, .hero-cta, .hero-side { visibility: visible !important; pointer-events: auto !important; }
 }
 /* 767px is one below Tailwind's `md` (768px) — keeps the short hero in sync
    with the JS `simplify` threshold. Coarse pointers use it at any width. */
 @media (max-width: 767px), (pointer: coarse) {
-  .hero-pin { height: 190svh; min-height: 170svh; }
+  .hero-pin { height: 150svh; min-height: 130svh; }
 }
 .scroll-cue-chevrons {
   display: flex;
@@ -244,7 +252,8 @@
 /* Understated, narrative inline links — deliberately NOT a menu or hub. */
 .explore-link {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
+  min-height: 44px;
   gap: 0.35rem;
   color: var(--accent-strong);
   font-size: 0.9rem;
@@ -457,6 +466,7 @@
 .exp-role { font-size: clamp(1.05rem, 1.7vw, 1.5rem); line-height: 1.25; color: var(--foreground); }
 .exp-meta { font-size: 0.9rem; line-height: 1.5; color: var(--foreground-muted); }
 .exp-site { margin-top: 0.3rem; }
+.exp-site a { min-height: 44px; align-items: center; }
 
 /* Right column: grouped detail */
 .exp-details { grid-column: 7 / -1; min-width: 0; display: flex; flex-direction: column; gap: clamp(0.9rem, 2vh, 1.4rem); }
@@ -643,6 +653,9 @@
 .btn-ghost { background: color-mix(in srgb, var(--background) 35%, transparent); color: var(--foreground); border: 1px solid var(--border); }
 .btn-ghost:hover { transform: translateY(-2px); border-color: var(--border-strong); background: color-mix(in srgb, var(--surface) 55%, transparent); }
 .link-inline {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--accent-strong); text-decoration: none; font-weight: 600;
   background: linear-gradient(currentColor, currentColor) left bottom / 100% 1px no-repeat;
   transition: color 0.3s var(--ease-out), background-size 0.35s var(--ease-out);

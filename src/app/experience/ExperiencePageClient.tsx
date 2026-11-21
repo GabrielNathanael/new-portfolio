@@ -154,19 +154,56 @@ export function ExperiencePageClient({ experiences }: Props) {
     const { gsap, q, reduce } = api;
     if (reduce) return;
 
-    const words = q("[data-hero-title] .word");
+    const heroSection = q("[data-page-hero]")[0];
+    const heading = q("[data-hero-title]")[0];
     const layers = q(".exp-hero [data-hero-el]");
     const rule = q("[data-hero-rule]");
+
+    // Proven flash-free intro (about/contact): opacity 1 in BOTH from and to
+    // states, so SSR and hydration paint identically. Only transforms/filter
+    // move; from-states are applied synchronously by the explicit fromTo calls.
     const intro = gsap.timeline({ defaults: { ease: "power3.out" } });
-    if (words.length) {
-      intro.from(words, {
-        yPercent: 110, opacity: 0, filter: "blur(10px)",
-        stagger: 0.014, duration: 0.8,
-      }, 0);
+    if (heading) {
+      intro.fromTo(heading,
+        { opacity: 1, y: 16, filter: "blur(6px)" },
+        { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.95 }, 0);
     }
-    if (layers.length) intro.from(layers, { y: 24, opacity: 0, stagger: 0.07, duration: 0.7 }, 0.08);
+    if (layers.length) {
+      intro.fromTo(layers,
+        { opacity: 1, y: 14 },
+        { opacity: 1, y: 0, stagger: 0.07, duration: 0.9 }, 0.08);
+    }
     if (rule.length) {
-      intro.fromTo(rule, { scaleX: 0, transformOrigin: "left center" }, { scaleX: 1, duration: 0.8 }, 0.12);
+      intro.fromTo(rule,
+        { opacity: 1, scaleX: 0, transformOrigin: "left center" },
+        { opacity: 1, scaleX: 1, duration: 0.95 }, 0.08);
+    }
+
+    // Force-complete in either scroll direction if the hero exits mid-intro.
+    if (heroSection) {
+      ScrollTrigger.create({
+        trigger: heroSection,
+        start: "bottom top",
+        once: true,
+        onLeave: () => intro.progress(1),
+        onEnterBack: () => intro.progress(1),
+      });
+    }
+
+    // Scroll beat on decorative layers only — no pin, no opacity flips.
+    if (heroSection) {
+      const glow = q(".exp-hero-glow");
+      const drift = gsap.timeline({
+        scrollTrigger: {
+          trigger: heroSection,
+          start: "top top",
+          end: "bottom top",
+          scrub: 0.6,
+        },
+      });
+      if (glow.length) drift.to(glow, { xPercent: -8, scale: 1.06, ease: "none" }, 0);
+      if (rule.length) drift.to(rule, { xPercent: 2, ease: "none" }, 0);
+      if (layers.length) drift.to(layers, { yPercent: -6, ease: "none" }, 0);
     }
   }, []);
 
@@ -235,6 +272,9 @@ export function ExperiencePageClient({ experiences }: Props) {
         }
 
         const distance = () => Math.max(0, track.scrollWidth - window.innerWidth);
+        // Roughly three quarters of a viewport of scroll per panel transition
+        // (was a full track-width, ~2560px). Same three stops, less dead scroll.
+        const scrollDistance = () => Math.max(1, Math.round(window.innerHeight * 0.75 * steps));
         const setFill = fill ? gsap.quickTo(fill, "scaleX", { duration: 0.35, ease: "power2.out" }) : null;
 
         // Hide the incoming panels before any scroll so their entrance is
@@ -255,19 +295,18 @@ export function ExperiencePageClient({ experiences }: Props) {
           scrollTrigger: {
             trigger: section,
             start: "top top",
-            end: () => `+=${Math.max(distance(), 1)}`,
-            // A short scrub keeps the painted position close to the true
-            // scroll position when snap fires — no lag-induced overshoot.
-            scrub: 1,
+            end: () => `+=${scrollDistance()}`,
+            // Instant follow: the painted x never lags the snap tween's scroll
+            // position, so there is nothing to "catch up" after the wheel stops.
+            scrub: true,
             pin: true,
             anticipatePin: 1,
             invalidateOnRefresh: true,
             snap: {
-              // Explicit nearest-panel rounding avoids increment drift and
-              // guarantees each of the N panels is a snap target.
+              // Explicit nearest-panel rounding guarantees exactly N stops.
               snapTo: (value: number) => Math.round(value * steps) / steps,
-              duration: { min: 0.3, max: 0.5 },
-              delay: 0.18,
+              duration: { min: 0.35, max: 0.45 },
+              delay: 0.05,
               ease: "power2.inOut",
               directional: false,
               inertia: false,

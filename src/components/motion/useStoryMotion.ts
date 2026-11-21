@@ -47,9 +47,9 @@ export function useStoryMotion(
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const coarse = window.matchMedia("(pointer: coarse)").matches;
     const simplify = coarse || window.innerWidth < 768;
-    const scrubReveal = simplify ? 0.2 : 1;
-    const scrubHero = simplify ? 0.25 : 1.1;
-    const scrubParallax: number | boolean = simplify ? 0.12 : true;
+    const scrubReveal = simplify ? 0.3 : 0.6;
+    const scrubHero = simplify ? 0.35 : 0.6;
+    const scrubParallax: number | boolean = simplify ? 0.2 : 0.6;
 
     if (!registered) {
       gsap.registerPlugin(ScrollTrigger, SplitText);
@@ -91,7 +91,7 @@ export function useStoryMotion(
     };
 
     if (!reduce && !simplify && options?.lenis !== false) {
-      lenis = new Lenis({ duration: 1.15, smoothWheel: true, syncTouch: false });
+      lenis = new Lenis({ duration: 0.85, smoothWheel: true, syncTouch: false });
       lenisUnsubs.push(lenis.on("scroll", ScrollTrigger.update));
       onTick = (time: number) => lenis?.raf(time * 1000);
       gsap.ticker.add(onTick);
@@ -231,7 +231,7 @@ export function useStoryMotion(
               scrollTrigger: {
                 trigger: el,
                 start: "top 90%",
-                end: "top 55%",
+                end: "top 45%",
                 scrub: scrubReveal,
               },
             }
@@ -253,8 +253,8 @@ export function useStoryMotion(
               ease: "none",
               scrollTrigger: {
                 trigger: el,
-                start: "top 85%",
-                end: "top 40%",
+                start: el.dataset.start || "top 85%",
+                end: el.dataset.end || "top 40%",
                 scrub: scrubReveal,
               },
             }

@@ -84,7 +84,7 @@ export function ThemeUtility() {
                 initial={{ y: 4, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
                 exit={{ y: -4, opacity: 0 }}
-                transition={{ duration: 0.16 }}
+                transition={{ duration: 0.22 }}
                 className="inline-flex"
               >
                 <ThemeIcon dark={isDark} />

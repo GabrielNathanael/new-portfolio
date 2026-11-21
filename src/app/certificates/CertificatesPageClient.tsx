@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { usePrefersReducedMotion } from "@/components/motion/usePrefersReducedMotion";
 import Image from "next/image";
 import { gsap } from "gsap";
@@ -57,20 +57,56 @@ export function CertificatesPageClient({ certificates }: Props) {
     const { gsap, q, reduce } = api;
     if (reduce) return;
 
-    // Readable on load: a short, non-scrubbed entrance — never hidden by scroll.
-    const words = q("[data-hero-title] .word");
+    const heroSection = q("[data-page-hero]")[0];
+    const heading = q("[data-hero-title]")[0];
     const layers = q(".cert-hero [data-hero-el]");
     const rule = q("[data-hero-rule]");
+
+    // Same proven, flash-free intro as about/contact: opacity is 1 in BOTH
+    // states, so the SSR frame and post-hydration frame are identical. Only
+    // transform/filter change; from-states are applied synchronously by fromTo.
     const intro = gsap.timeline({ defaults: { ease: "power3.out" } });
-    if (words.length) {
-      intro.from(words, {
-        yPercent: 118, opacity: 0, filter: "blur(12px)",
-        stagger: 0.012, duration: 0.8,
-      }, 0);
+    if (heading) {
+      intro.fromTo(heading,
+        { opacity: 1, y: 16, filter: "blur(6px)" },
+        { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.95 }, 0);
     }
-    if (layers.length) intro.from(layers, { y: 26, opacity: 0, stagger: 0.07, duration: 0.7 }, 0.08);
+    if (layers.length) {
+      intro.fromTo(layers,
+        { opacity: 1, y: 14 },
+        { opacity: 1, y: 0, stagger: 0.07, duration: 0.9 }, 0.08);
+    }
     if (rule.length) {
-      intro.fromTo(rule, { scaleX: 0, transformOrigin: "left center" }, { scaleX: 1, duration: 0.8 }, 0.12);
+      intro.fromTo(rule,
+        { opacity: 1, scaleX: 0, transformOrigin: "left center" },
+        { opacity: 1, scaleX: 1, duration: 0.95 }, 0.08);
+    }
+
+    // Force-complete on either scroll direction if the hero leaves mid-intro.
+    if (heroSection) {
+      ScrollTrigger.create({
+        trigger: heroSection,
+        start: "bottom top",
+        once: true,
+        onLeave: () => intro.progress(1),
+        onEnterBack: () => intro.progress(1),
+      });
+    }
+
+    // Scroll-driven beat on decorative layers only; no pin, no opacity flips.
+    if (heroSection) {
+      const glow = q(".cert-hero-glow");
+      const drift = gsap.timeline({
+        scrollTrigger: {
+          trigger: heroSection,
+          start: "top top",
+          end: "bottom top",
+          scrub: 0.6,
+        },
+      });
+      if (glow.length) drift.to(glow, { xPercent: 6, scale: 1.06, ease: "none" }, 0);
+      if (rule.length) drift.to(rule, { xPercent: -2, ease: "none" }, 0);
+      if (layers.length) drift.to(layers, { yPercent: -6, ease: "none" }, 0);
     }
 
     // Obvious, one-time entrance for each featured left/right scene.
@@ -96,7 +132,7 @@ export function CertificatesPageClient({ certificates }: Props) {
             opacity: 1,
             x: 0,
             clipPath: "inset(0% 0% 0% 0% round 16px)",
-            duration: 0.95,
+            duration: 1,
             ease: "power3.out",
           },
           0
@@ -104,7 +140,7 @@ export function CertificatesPageClient({ certificates }: Props) {
         .fromTo(
           text,
           { opacity: 0, y: 32 },
-          { opacity: 1, y: 0, duration: 0.8, ease: "power3.out" },
+          { opacity: 1, y: 0, duration: 0.9, ease: "power3.out" },
           0.14
         );
     });
@@ -114,7 +150,8 @@ export function CertificatesPageClient({ certificates }: Props) {
     // slides would not fit the pinned viewport.
   }, []);
 
-  useStoryMotion(rootRef, setupHero);
+  // Native scroll keeps snap authoritative (no Lenis inertia to fight it).
+  useStoryMotion(rootRef, setupHero, { lenis: false });
 
   /**
    * The certificate ledger is two scroll-driven slides: on any desktop
@@ -154,16 +191,25 @@ export function CertificatesPageClient({ certificates }: Props) {
           return () => section.classList.remove("record-slider-native");
         }
         setMode("pin");
-        const scrub = window.matchMedia("(pointer: coarse)").matches ? 0.55 : 0.8;
+        // Settle on a slide end after each wheel stop — never mid-track where
+        // certificate titles are clipped on both edges.
         const tl = gsap.timeline({
           scrollTrigger: {
             trigger: section,
             start: "top top",
             end: "+=100%",
-            scrub,
+            scrub: true,
             pin: true,
             anticipatePin: 1,
             invalidateOnRefresh: true,
+            snap: {
+              snapTo: (value: number) => Math.round(value),
+              duration: { min: 0.35, max: 0.45 },
+              delay: 0.05,
+              ease: "power2.inOut",
+              directional: false,
+              inertia: false,
+            },
           },
         });
         tl.to(track, { xPercent: -50, ease: "none" }, 0);
@@ -196,11 +242,7 @@ export function CertificatesPageClient({ certificates }: Props) {
     // refresh just re-measures with the final metrics (never a race where no
     // slider was ever created).
     setup();
-    if (typeof document !== "undefined" && document.fonts?.ready) {
-      document.fonts.ready.then(() => {
-        if (!cancelled) ScrollTrigger.refresh();
-      });
-    }
+    // ScrollTrigger refresh is coordinated by useStoryMotion's fonts.ready.
 
     return () => {
       cancelled = true;
@@ -373,6 +415,8 @@ export function CertificatesPageClient({ certificates }: Props) {
                                     alt={`${cert.title} — ${cert.issuer} (${cert.year})`}
                                     fill
                                     priority={index === 0}
+                                    loading={index === 0 ? "eager" : undefined}
+                                    fetchPriority={index === 0 ? "high" : "auto"}
                                     className="object-contain p-4 sm:p-6"
                                     sizes="(max-width: 1024px) 100vw, 66vw"
                                   />
@@ -455,73 +499,83 @@ export function CertificatesPageClient({ certificates }: Props) {
         </article>
       </div>
 
-      {/* Image viewer / lightbox */}
-      {activeCert ? (
-        <motion.div
-          key="certificate-viewer"
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6"
-          initial={reduceMotion ? { opacity: 1 } : { opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: reduceMotion ? 0 : 0.25 }}
-          onClick={closeViewer}
-          role="presentation"
-        >
-          <div
-            className="absolute inset-0 bg-[var(--overlay)] backdrop-blur-sm"
-            aria-hidden="true"
-          />
+      {/* Image viewer / lightbox. Its own AnimatePresence is required: the
+          page-level <AnimatePresence initial={false}> would otherwise suppress
+          this conditional mount's initial fade entirely (instant pop-in). */}
+      <AnimatePresence>
+        {activeCert ? (
           <motion.div
-            key="certificate-viewer-panel"
-            ref={dialogRef}
-            role="dialog"
-            aria-modal="true"
-            aria-label={`${activeCert.title} certificate`}
-            initial={
-              reduceMotion
-                ? { opacity: 1 }
-                : { opacity: 0, y: 24, scale: 0.985, filter: "blur(8px)" }
-            }
-            animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
-            transition={{ duration: reduceMotion ? 0 : 0.4, ease: easeOut }}
-            onClick={(e) => e.stopPropagation()}
-            className="relative z-10 w-full max-w-5xl max-h-[92svh] overflow-hidden border border-[var(--border)] bg-[color-mix(in_srgb,var(--surface-raised)_96%,transparent)] shadow-[0_30px_90px_-30px_rgb(var(--shadow-color,0_0_0)/0.5)] flex flex-col"
+            key="certificate-viewer"
+            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6"
+            initial={reduceMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={reduceMotion ? undefined : { opacity: 0 }}
+            transition={{ duration: reduceMotion ? 0 : 0.3 }}
+            onClick={closeViewer}
+            role="presentation"
           >
-            <div className="flex shrink-0 items-start justify-between gap-4 px-4 sm:px-6 py-4 border-b border-[var(--border)] bg-[color-mix(in_srgb,var(--surface-raised)_92%,transparent)]">
-              <div className="min-w-0">
-                <h3 className="text-base sm:text-lg font-semibold tracking-[-0.01em] text-[var(--foreground)] leading-snug break-words">
-                  {activeCert.title}
-                </h3>
-                <p className="text-sm text-[var(--foreground-muted)] mt-0.5 break-words">
-                  {activeCert.issuer} · {activeCert.year}
-                </p>
+            <div
+              className="absolute inset-0 bg-[var(--overlay)] backdrop-blur-sm"
+              aria-hidden="true"
+            />
+            <motion.div
+              key="certificate-viewer-panel"
+              ref={dialogRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label={`${activeCert.title} certificate`}
+              initial={
+                reduceMotion
+                  ? false
+                  : { opacity: 0, y: 24, scale: 0.985, filter: "blur(8px)" }
+              }
+              animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
+              exit={
+                reduceMotion
+                  ? undefined
+                  : { opacity: 0, y: 12, scale: 0.985, filter: "blur(8px)" }
+              }
+              transition={{ duration: reduceMotion ? 0 : 0.4, ease: easeOut }}
+              onClick={(e) => e.stopPropagation()}
+              className="relative z-10 w-full max-w-5xl max-h-[92svh] overflow-hidden border border-[var(--border)] bg-[color-mix(in_srgb,var(--surface-raised)_96%,transparent)] shadow-[0_30px_90px_-30px_rgb(var(--shadow-color,0_0_0)/0.5)] flex flex-col"
+            >
+              <div className="flex shrink-0 items-start justify-between gap-4 px-4 sm:px-6 py-4 border-b border-[var(--border)] bg-[color-mix(in_srgb,var(--surface-raised)_92%,transparent)]">
+                <div className="min-w-0">
+                  <h3 className="text-base sm:text-lg font-semibold tracking-[-0.01em] text-[var(--foreground)] leading-snug break-words">
+                    {activeCert.title}
+                  </h3>
+                  <p className="text-sm text-[var(--foreground-muted)] mt-0.5 break-words">
+                    {activeCert.issuer} · {activeCert.year}
+                  </p>
+                </div>
+                <button
+                  ref={closeRef}
+                  type="button"
+                  onClick={closeViewer}
+                  className="h-11 w-11 shrink-0 inline-flex items-center justify-center rounded-xl border border-[var(--border)] text-[var(--foreground-muted)] hover:text-[var(--foreground)] hover:border-[var(--border-strong)] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                  aria-label="Close certificate viewer"
+                >
+                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                    <path d="M2 2l10 10M12 2L2 12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                  </svg>
+                </button>
               </div>
-              <button
-                ref={closeRef}
-                type="button"
-                onClick={closeViewer}
-                className="h-11 w-11 shrink-0 inline-flex items-center justify-center rounded-xl border border-[var(--border)] text-[var(--foreground-muted)] hover:text-[var(--foreground)] hover:border-[var(--border-strong)] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
-                aria-label="Close certificate viewer"
-              >
-                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-                  <path d="M2 2l10 10M12 2L2 12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-                </svg>
-              </button>
-            </div>
-            <div data-lenis-prevent className="relative flex-1 min-h-0 overflow-y-auto overscroll-contain bg-[color-mix(in_srgb,var(--surface)_55%,transparent)]">
-              <div className="relative w-full h-[min(60svh,42rem)] min-h-[240px] sm:h-[min(70svh,44rem)]">
-                <Image
-                  src={activeCert.image}
-                  alt={`${activeCert.title} — ${activeCert.issuer} certificate, ${activeCert.year}`}
-                  fill
-                  className="object-contain p-4 sm:p-6 md:p-8"
-                  sizes="(max-width: 1024px) 100vw, 1024px"
-                  priority
-                />
+              <div data-lenis-prevent className="relative flex-1 min-h-0 overflow-y-auto overscroll-contain bg-[color-mix(in_srgb,var(--surface)_55%,transparent)]">
+                <div className="relative w-full h-[min(60svh,42rem)] min-h-[240px] sm:h-[min(70svh,44rem)]">
+                  <Image
+                    src={activeCert.image}
+                    alt={`${activeCert.title} — ${activeCert.issuer} certificate, ${activeCert.year}`}
+                    fill
+                    className="object-contain p-4 sm:p-6 md:p-8"
+                    sizes="(max-width: 1024px) 100vw, 1024px"
+                    priority
+                  />
+                </div>
               </div>
-            </div>
+            </motion.div>
           </motion.div>
-        </motion.div>
-      ) : null}
+        ) : null}
+      </AnimatePresence>
     </div>
   );
 }

@@ -47,35 +47,62 @@ export default function ContactPage() {
     const { gsap, q, reduce } = api;
     if (reduce) return;
 
-    const lines = q("[data-hero-title] .line");
+    const hero = q("[data-page-hero]")[0];
+    const heading = q("[data-hero-title]")[0];
     const layers = q(".contact-hero [data-hero-el]");
     const rule = q("[data-hero-rule]");
 
-    // Short, non-scrub entrance: everything is readable on load.
+    // Flash-free, deterministic intro: opacity is 1 in both from and to
+    // states, so SSR and post-hydration look identical (no re-hide, no
+    // `.from()` end-value capture). From-states are applied synchronously by
+    // the explicit `fromTo` calls. Calm ~0.95s beats with a gentle stagger
+    // (the old 0.6–0.65s beats settled in <400ms and felt snappy).
     const intro = gsap.timeline({ defaults: { ease: "power3.out" } });
-    if (rule.length) {
-      intro.fromTo(rule, { scaleX: 0, transformOrigin: "left center" }, { scaleX: 1, duration: 0.8 }, 0);
-    }
-    if (lines.length) {
-      intro.from(lines, { yPercent: 115, opacity: 0, rotate: 1.2, stagger: 0.06, duration: 0.85 }, 0.03);
+    if (heading) {
+      intro.fromTo(heading,
+        { opacity: 1, y: 18, filter: "blur(6px)" },
+        { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.95 }, 0);
     }
     if (layers.length) {
-      intro.from(layers, { y: 24, opacity: 0, stagger: 0.09, duration: 0.7 }, 0.16);
+      intro.fromTo(layers,
+        { opacity: 1, y: 14 },
+        { opacity: 1, y: 0, stagger: 0.1, duration: 0.9 }, 0.1);
     }
 
-    // The direct lines arrive one at a time.
+    if (hero) {
+      // Force-complete if the hero scrolls out mid-intro — no off-screen end.
+      ScrollTrigger.create({
+        trigger: hero,
+        start: "bottom top",
+        once: true,
+        onLeave: () => intro.progress(1),
+        onEnterBack: () => intro.progress(1),
+      });
+      // Gentle scroll-driven beat (no pin): yPercent/xPercent only, so it
+      // never fights the intro's opacity/y props.
+      const drift = gsap.timeline({
+        scrollTrigger: { trigger: hero, start: "top top", end: "bottom top", scrub: 0.6 },
+      });
+      if (heading) drift.to(heading, { yPercent: -6, ease: "none" }, 0);
+      if (layers.length) drift.to(layers, { yPercent: -8, ease: "none" }, 0);
+      if (rule.length) drift.to(rule, { xPercent: 3, ease: "none" }, 0);
+    }
+
+    // Direct lines arrive one at a time — only AFTER the "Other ways to reach
+    // me" heading reveal completes (that reveal ends when its top hits 40%).
     const channels = q("[data-contact-channel]");
-    const channelsWrap = q("[data-contact-channels]")[0];
-    if (channels.length && channelsWrap) {
+    const channelsHeading = q("#channels-title")[0];
+    if (channels.length) {
       gsap.set(channels, { y: 20, opacity: 0 });
       gsap.to(channels, {
         y: 0,
         opacity: 1,
-        stagger: 0.09,
+        stagger: 0.1,
+        duration: 0.7,
         ease: "power3.out",
         scrollTrigger: {
-          trigger: channelsWrap,
-          start: "top 86%",
+          trigger: channelsHeading || q("[data-contact-channels]")[0],
+          start: "top 38%",
           once: true,
         },
       });
@@ -161,7 +188,7 @@ export default function ContactPage() {
     initial: reduceMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 18 },
     animate: { opacity: 1, y: 0 },
     exit: reduceMotion ? { opacity: 1 } : { opacity: 0, y: -8 },
-    transition: reduceMotion ? { duration: 0 } : { duration: 0.55, delay: 0.05 * index, ease },
+    transition: reduceMotion ? { duration: 0 } : { duration: 0.7, delay: 0.06 * index, ease },
   });
 
   const fieldErrorId = (field: FormField) => `${field}-error`;
@@ -176,7 +203,7 @@ export default function ContactPage() {
           initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: -6, height: 0 }}
           animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0, height: "auto" }}
           exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4, height: 0 }}
-          transition={reduceMotion ? { duration: 0 } : { duration: 0.25, ease }}
+          transition={reduceMotion ? { duration: 0 } : { duration: 0.35, ease }}
           className="mt-2 overflow-hidden text-xs text-[var(--accent)]"
         >
           {errors[field]}
@@ -232,8 +259,7 @@ export default function ContactPage() {
                     data-hero-el
                     className="mt-6 sm:mt-8 max-w-2xl text-base sm:text-lg leading-relaxed text-[var(--foreground-muted)]"
                   >
-                    If you have a role, a product, or a collaboration in mind, write a few lines below. I read every message
-                    and <span className="accent-word">reply with care</span>.
+                    Have a role, a product, or a collaboration in mind? Write a few lines below — I read every message.
                   </p>
                 </div>
                 <div data-hero-rule className="edge-rule mt-10 sm:mt-14 w-full" aria-hidden="true" />
@@ -276,7 +302,7 @@ export default function ContactPage() {
                         initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 20, filter: "blur(6px)" }}
                         animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0, filter: "blur(0px)" }}
                         exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -12, filter: "blur(4px)" }}
-                        transition={reduceMotion ? { duration: 0 } : { duration: 0.55, ease }}
+                        transition={reduceMotion ? { duration: 0 } : { duration: 0.7, ease }}
                         className="border-t border-b border-[var(--border)] py-8 sm:py-10"
                         aria-live="polite"
                       >
@@ -303,7 +329,7 @@ export default function ContactPage() {
                         initial={reduceMotion ? { opacity: 1 } : { opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
-                        transition={reduceMotion ? { duration: 0 } : { duration: 0.4, ease }}
+                        transition={reduceMotion ? { duration: 0 } : { duration: 0.5, ease }}
                       >
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-8">
                           <motion.div {...fieldMotion(0)}>
@@ -386,7 +412,7 @@ export default function ContactPage() {
                                 initial={reduceMotion ? false : { opacity: 0, y: 6 }}
                                 animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
                                 exit={reduceMotion ? undefined : { opacity: 0, y: -6 }}
-                                transition={reduceMotion ? undefined : { duration: 0.2 }}
+                                transition={reduceMotion ? undefined : { duration: 0.3 }}
                                 className="inline-flex items-center gap-2"
                               >
                                 {isSubmitting ? (

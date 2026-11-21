@@ -71,7 +71,6 @@ function initAtmosphere(canvas: HTMLCanvasElement, reduceMotion: boolean, isDark
     fragment: `
       precision highp float;
       varying vec2 vUv;
-      uniform float uTime;
       uniform float uScroll;
       uniform float uVelocity;
       uniform vec2 uResolution;
@@ -151,7 +150,6 @@ function initAtmosphere(canvas: HTMLCanvasElement, reduceMotion: boolean, isDark
       }
     `,
     uniforms: {
-      uTime: { value: 0 },
       uScroll: { value: 0 },
       uVelocity: { value: 0 },
       uResolution: { value: [1, 1] },
@@ -198,14 +196,15 @@ function initAtmosphere(canvas: HTMLCanvasElement, reduceMotion: boolean, isDark
   const tick = () => {
     raf = requestAnimationFrame(tick);
     if (!visible) return;
-    // Halve the atmosphere frame rate everywhere; this slow, low-alpha drift
-    // is visually identical at 30fps and cuts full-screen shader cost in half.
-    if ((frame++ % 2) !== 0) return;
-    const now = (performance.now() - startT) / 1000;
+    // Full-screen fbm is fill-rate bound; ~24fps is visually identical for
+    // this slow, near-invisible drift and keeps integrated GPUs smooth.
+    const frameNow = performance.now();
+    if (frameNow - (frame as number) < 42) return;
+    (frame as number) = frameNow;
+    const now = (frameNow - startT) / 1000;
     current.scroll += (target.scroll - current.scroll) * 0.08;
     current.velocity += (target.velocity - current.velocity) * 0.1;
     current.dark += (target.dark - current.dark) * 0.08;
-    program.uniforms.uTime.value = now;
     program.uniforms.uScroll.value = current.scroll;
     program.uniforms.uVelocity.value = current.velocity;
     program.uniforms.uDark.value = current.dark;
@@ -289,14 +288,17 @@ export default function HomeExperience({ projects, experiences, certificates, pr
 
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const simplifyMotion = window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 768;
-      const scrubReveal = simplifyMotion ? 0.2 : 1;
-      const scrubHero = simplifyMotion ? 0.25 : 1.1;
-      const scrubParallax = simplifyMotion ? 0.12 : true;
+      // Flowing-section reveals are deliberately slower than before: a wide
+      // scroll band plus heavier scrub smoothing means each card/row/line
+      // unfolds gradually instead of snapping 0→1 in a few hundred pixels.
+      const scrubReveal = simplifyMotion ? 0.5 : 1;
+      const scrubHero = simplifyMotion ? 0.5 : 0.85;
+      const scrubParallax = simplifyMotion ? 0.35 : 1;
 
       // Lenis only on fine-pointer desktop; touch/small viewports scroll
       // natively so there is no inertia loop fighting the finger.
       if (!reduceMotion && !simplifyMotion) {
-        lenis = new Lenis({ duration: 1.15, smoothWheel: true, syncTouch: false });
+        lenis = new Lenis({ duration: 0.85, smoothWheel: true, syncTouch: false });
         lenis.on("scroll", ScrollTrigger.update);
         onLenisTick = (time: number) => lenis?.raf(time * 1000);
         gsap.ticker.add(onLenisTick);
@@ -371,40 +373,49 @@ export default function HomeExperience({ projects, experiences, certificates, pr
             // repaints the text every frame; yPercent/opacity/stagger keep the
             // same word-by-word reveal without the repaint cost.
             if (titleWords.length) {
-              gsap.set(titleWords, { yPercent: 120, opacity: 0, filter: "blur(10px)" });
+              gsap.set(titleWords, { yPercent: 120, opacity: 0, filter: "blur(4px)" });
             } else if (titleLines.length) {
               gsap.set(titleLines, { yPercent: 110, opacity: 0, filter: "blur(10px)" });
             } else {
               gsap.set(q(".hero-title"), { y: 50, opacity: 0, filter: "blur(10px)" });
             }
 
+            const syncInteractive = () => {
+              const p = heroTl?.scrollTrigger?.progress ?? 0;
+              hero.classList.toggle("hero-ready", p >= 0.42);
+            };
             const heroTl = gsap.timeline({
               defaults: { ease: "none" },
-              scrollTrigger: { trigger: hero, start: "top top", end: "bottom bottom", scrub: scrubHero },
+              scrollTrigger: {
+                trigger: hero, start: "top top", end: "bottom bottom", scrub: scrubHero,
+                onUpdate: syncInteractive, onRefresh: syncInteractive,
+              },
             });
             heroTl
               .to(q(".scroll-cue"), { opacity: 0, y: 14, duration: 0.1 }, 0.04)
-              .to(q(".hero-bg-wash"), { opacity: 0.5, scale: 1, duration: 0.26 }, 0)
-              .to(q(".hero-band-left"), { xPercent: 0, opacity: 0.32, duration: 0.24 }, 0.02)
-              .to(q(".hero-band-right"), { xPercent: 0, opacity: 0.32, duration: 0.24 }, 0.06)
-              .to(q(".hero-band-top"), { yPercent: 0, opacity: 0.24, duration: 0.22 }, 0.30)
-              .to(q(".hero-band-bottom"), { yPercent: 0, opacity: 0.24, duration: 0.22 }, 0.34);
+              .to(q(".hero-bg-wash"), { opacity: 0.5, scale: 1, duration: 0.34 }, 0)
+              .to(q(".hero-band-left"), { xPercent: 0, opacity: 0.32, duration: 0.32 }, 0.04)
+              .to(q(".hero-band-right"), { xPercent: 0, opacity: 0.32, duration: 0.32 }, 0.08)
+              .to(q(".hero-band-top"), { yPercent: 0, opacity: 0.24, duration: 0.32 }, 0.4)
+              .to(q(".hero-band-bottom"), { yPercent: 0, opacity: 0.24, duration: 0.32 }, 0.46);
 
             if (titleWords.length) {
-              heroTl.to(titleWords, { yPercent: 0, opacity: 1, filter: "blur(0px)", stagger: 0.015, duration: 0.35 }, 0.1);
+              heroTl.to(titleWords, { yPercent: 0, opacity: 1, filter: "blur(0px)", stagger: 0.02, duration: 0.42 }, 0.1);
             } else if (titleLines.length) {
-              heroTl.to(titleLines, { yPercent: 0, opacity: 1, filter: "blur(0px)", stagger: 0.04, duration: 0.32 }, 0.1);
+              heroTl.to(titleLines, { yPercent: 0, opacity: 1, filter: "blur(0px)", stagger: 0.05, duration: 0.4 }, 0.1);
             } else {
-              heroTl.to(q(".hero-title"), { y: 0, opacity: 1, filter: "blur(0px)", duration: 0.32 }, 0.1);
+              heroTl.to(q(".hero-title"), { y: 0, opacity: 1, filter: "blur(0px)", duration: 0.4 }, 0.1);
             }
             heroTl
-              .to(q(".hero-meta"), { y: 0, opacity: 1, duration: 0.18 }, 0.18)
-              .to(q(".hero-side"), { x: 0, opacity: 1, clipPath: "inset(0% 0% 0% 0% round 22px)", duration: 0.22 }, 0.16)
-              .to(q(".hero-cta"), { y: 0, opacity: 1, duration: 0.16 }, 0.22)
-              .to(q(".hero-stage-inner"), { yPercent: -10, scale: 0.982, opacity: 0.88, duration: 0.28 }, 0.68)
-              .to(q(".hero-bg-wash"), { scale: 1.1, opacity: 0.5, duration: 0.26 }, 0.68)
-              .to(q(".hero-band-left"), { xPercent: -12, opacity: 0.28, duration: 0.24 }, 0.74)
-              .to(q(".hero-band-right"), { xPercent: 12, opacity: 0.28, duration: 0.24 }, 0.8);
+              .to(q(".hero-meta"), { y: 0, opacity: 1, duration: 0.26 }, 0.34)
+              .to(q(".hero-side"), { x: 0, opacity: 1, clipPath: "inset(0% 0% 0% 0% round 22px)", duration: 0.3 }, 0.3)
+              .to(q(".hero-cta"), { y: 0, opacity: 1, duration: 0.24 }, 0.44)
+              .to(q(".hero-bg-wash"), { scale: 1.08, opacity: 0.42, duration: 0.24 }, 0.62)
+              .to(q(".hero-band-left"), { xPercent: -6, opacity: 0.24, duration: 0.22 }, 0.66)
+              .to(q(".hero-band-right"), { xPercent: 6, opacity: 0.24, duration: 0.22 }, 0.7)
+              .to(q(".hero-stage-inner"), { yPercent: -10, scale: 0.982, opacity: 0.88, duration: 0.28 }, 0.74)
+              .to(q(".hero-band-top"), { yPercent: -8, opacity: 0.14, duration: 0.2 }, 0.8)
+              .to(q(".hero-band-bottom"), { yPercent: 8, opacity: 0.14, duration: 0.2 }, 0.84);
           }
           // ===== Parallax depth (scrubbed) =====
           root.querySelectorAll<HTMLElement>("[data-parallax]").forEach((el) => {
@@ -449,8 +460,8 @@ export default function HomeExperience({ projects, experiences, certificates, pr
               ease: "none",
               scrollTrigger: {
                 trigger: el.dataset.trigger ? (root.querySelector(el.dataset.trigger) as HTMLElement) || el : el,
-                start: el.dataset.start || "top 88%",
-                end: el.dataset.end || "top 35%",
+                start: el.dataset.start || "top 100%",
+                end: el.dataset.end || "top 20%",
                 scrub: scrubReveal,
               },
             };
@@ -461,7 +472,7 @@ export default function HomeExperience({ projects, experiences, certificates, pr
 
           // Section headings / fx lines
           root.querySelectorAll<HTMLElement>(".fx-line").forEach((el) => {
-            gsap.fromTo(el, { scaleX: 0, opacity: 0.2 }, { scaleX: 1, opacity: 1, ease: "none", scrollTrigger: { trigger: el, start: "top 90%", end: "top 55%", scrub: scrubReveal } });
+            gsap.fromTo(el, { scaleX: 0, opacity: 0.2 }, { scaleX: 1, opacity: 1, ease: "none", scrollTrigger: { trigger: el, start: "top 100%", end: "top 35%", scrub: scrubReveal } });
           });
 
           // Kinetic split lines in flowing sections (hero is driven by its pinned timeline)
@@ -470,8 +481,8 @@ export default function HomeExperience({ projects, experiences, certificates, pr
             const lines = el.querySelectorAll<HTMLElement>(".line, .word");
             if (!lines.length) return;
             gsap.fromTo(lines, { yPercent: 110, opacity: 0 }, {
-              yPercent: 0, opacity: 1, stagger: 0.04, ease: "none",
-              scrollTrigger: { trigger: el, start: "top 85%", end: "top 40%", scrub: scrubReveal },
+              yPercent: 0, opacity: 1, duration: 0.7, stagger: 0.06, ease: "none",
+              scrollTrigger: { trigger: el, start: el.dataset.start || "top 100%", end: el.dataset.end || "top 25%", scrub: scrubReveal },
             });
           });
         }
@@ -547,13 +558,13 @@ export default function HomeExperience({ projects, experiences, certificates, pr
           <div className="hero-stage-inner relative w-full">
             <div className="hero-bg-wash absolute inset-[-10%] opacity-[0.12]" aria-hidden="true"
               style={{ background: "radial-gradient(60% 50% at 70% 35%, color-mix(in srgb, var(--background) 55%, transparent), transparent 70%), radial-gradient(40% 40% at 20% 70%, color-mix(in srgb, var(--background) 45%, transparent), transparent 70%)" }} />
-            <div className="hero-band-left absolute left-[-5%] top-[10%] h-[50vh] w-[22vw] rounded-full" aria-hidden="true" data-parallax="-18"
+            <div className="hero-band-left absolute left-[-5%] top-[10%] h-[50vh] w-[22vw] rounded-full" aria-hidden="true"
               style={{ background: "linear-gradient(180deg, color-mix(in srgb, var(--background) 40%, transparent), transparent)" }} />
-            <div className="hero-band-right absolute right-[-4%] bottom-[8%] h-[46vh] w-[20vw] rounded-full" aria-hidden="true" data-parallax="22"
+            <div className="hero-band-right absolute right-[-4%] bottom-[8%] h-[46vh] w-[20vw] rounded-full" aria-hidden="true"
               style={{ background: "linear-gradient(0deg, color-mix(in srgb, var(--background) 35%, transparent), transparent)" }} />
-            <div className="hero-band-top absolute left-[20%] top-[-8%] h-[22vh] w-[40vw] rounded-full" aria-hidden="true" data-parallax="12"
+            <div className="hero-band-top absolute left-[20%] top-[-8%] h-[22vh] w-[40vw] rounded-full" aria-hidden="true"
               style={{ background: "radial-gradient(circle, color-mix(in srgb, var(--background) 30%, transparent), transparent 70%)" }} />
-            <div className="hero-band-bottom absolute right-[18%] bottom-[-10%] h-[24vh] w-[36vw] rounded-full" aria-hidden="true" data-parallax="-14"
+            <div className="hero-band-bottom absolute right-[18%] bottom-[-10%] h-[24vh] w-[36vw] rounded-full" aria-hidden="true"
               style={{ background: "radial-gradient(circle, color-mix(in srgb, var(--background) 40%, transparent), transparent 70%)" }} />
 
             <div className="container relative h-full flex items-start pt-6 pb-16 sm:pt-12 sm:pb-28 lg:items-center lg:py-0">
@@ -566,7 +577,7 @@ export default function HomeExperience({ projects, experiences, certificates, pr
                   <div className="hero-meta mt-4 sm:mt-6 max-w-xl">
                     <p className="text-[clamp(1rem,1.5vw,1.35rem)] leading-relaxed text-[var(--foreground-muted)]">
                       Software engineer building <span className="accent-word font-medium">thoughtful digital products</span> —
-                      from clear interfaces to reliable systems, including <span className="accent-word">AI-powered experiences</span>.
+                      from clear interfaces to reliable systems, including AI-powered experiences.
                     </p>
                     <p className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-[var(--foreground-muted)]">
                       <span className="beat-index">Curious who?</span>
@@ -577,7 +588,7 @@ export default function HomeExperience({ projects, experiences, certificates, pr
                   </div>
 
                   <div className="hero-cta mt-6 sm:mt-8 flex flex-col sm:flex-row sm:flex-wrap gap-3">
-                    <Link href="/project" className="btn btn-primary w-full sm:w-auto justify-center">Explore the work</Link>
+                    <Link href="#work" className="btn btn-primary w-full sm:w-auto justify-center">Explore the work</Link>
                     <Link href="/contact" className="btn btn-ghost w-full sm:w-auto justify-center">Start a conversation</Link>
                   </div>
                 </div>
@@ -623,14 +634,14 @@ export default function HomeExperience({ projects, experiences, certificates, pr
 
             </div>
 
-            <div className="scroll-cue absolute bottom-5 sm:bottom-8 left-1/2 -translate-x-1/2 z-[5] flex flex-col items-center gap-1.5 text-[var(--foreground-muted)] pointer-events-none" aria-hidden="true">
+            <a href="#work" aria-label="Scroll to featured work" className="scroll-cue absolute bottom-5 sm:bottom-8 left-1/2 -translate-x-1/2 z-[5] flex flex-col items-center gap-1.5 text-[var(--foreground-muted)]">
               <span className="text-[0.7rem] sm:text-xs uppercase tracking-[0.22em] font-medium">Scroll down</span>
               <span className="scroll-cue-chevrons" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
               </span>
-            </div>
+            </a>
           </div>
         </div>
       </section>
@@ -639,7 +650,7 @@ export default function HomeExperience({ projects, experiences, certificates, pr
       <section id="work" className="scene scene-flow z-[1]" aria-label="Featured builds">
         <div className="container">
           <div className="grid grid-cols-12 gap-6 lg:gap-10 items-end mb-12 lg:mb-16">
-            <div className="col-span-12 lg:col-span-7" data-from="left" data-end="top 55%">
+            <div className="col-span-12 lg:col-span-7" data-from="left">
               <h2 className="display vel-skew text-[clamp(2.4rem,5.6vw,5rem)] leading-[0.96]" data-split="words" data-split-scroll>
                 Projects brought into focus.
               </h2>
@@ -716,7 +727,7 @@ export default function HomeExperience({ projects, experiences, certificates, pr
           <div className="absolute right-[-6%] top-[5%] h-[38vh] w-[28vw] rounded-full blur-3xl" aria-hidden="true" data-parallax="26"
             style={{ background: "radial-gradient(circle, color-mix(in srgb, var(--background) 30%, transparent), transparent 70%)" }} />
           <div className="grid grid-cols-12 gap-6 lg:gap-10 items-end mb-12 lg:mb-16 relative">
-            <div className="col-span-12 lg:col-span-6" data-from="left" data-end="top 55%">
+            <div className="col-span-12 lg:col-span-6" data-from="left">
               <h2 className="display vel-skew text-[clamp(2.2rem,4.8vw,4.4rem)] leading-[0.96]" data-split="words" data-split-scroll>
                 Verified learning, in frame.
               </h2>
@@ -769,7 +780,7 @@ export default function HomeExperience({ projects, experiences, certificates, pr
       <section id="stack" className="scene scene-flow z-[1]" aria-label="Tech stack">
         <div className="container">
           <div className="grid grid-cols-12 gap-6 lg:gap-10 items-end mb-10 lg:mb-14">
-            <div className="col-span-12 lg:col-span-7" data-from="left" data-end="top 55%">
+            <div className="col-span-12 lg:col-span-7" data-from="left">
               <p className="kicker mb-3 text-[var(--accent-strong)]">In practice</p>
               <h2 className="display vel-skew text-[clamp(2.2rem,4.8vw,4.4rem)] leading-[0.96]" data-split="words" data-split-scroll>
                 Tools & technologies I build with.
@@ -785,9 +796,9 @@ export default function HomeExperience({ projects, experiences, certificates, pr
             {categoryOrder.map((cat, idx) => {
               const items = techStack.filter((t) => t.category === cat);
               if (!items.length) return null;
-              const from = (["left", "right", "bottom", "top", "left"] as const)[idx % 5];
+              const from = (["left", "right", "left", "right", "left"] as const)[idx % 5];
               return (
-                <div key={cat} className="grid grid-cols-12 gap-4 lg:gap-6 items-start" data-from={from} data-end="top 55%">
+                <div key={cat} className="grid grid-cols-12 gap-4 lg:gap-6 items-start" data-from={from}>
                   <div className="col-span-12 md:col-span-3 lg:col-span-2 pt-2">
                     <p className="kicker">{techCategories[cat]}</p>
                   </div>

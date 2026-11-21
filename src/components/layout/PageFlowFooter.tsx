@@ -29,7 +29,7 @@ export function PageFlowFooter({ currentHref }: { currentHref: string }) {
       <div className="border-t border-[var(--border)] pt-9 sm:pt-12">
         <div className="grid grid-cols-12 gap-x-6 gap-y-8 items-end">
           <div className="col-span-12 lg:col-span-8">
-            <p className="kicker mb-5">Next</p>
+            <p className="kicker mb-5">Up next — {next.label}</p>
             <h2 className="pull-statement display text-[clamp(1.9rem,4.2vw,3.2rem)] leading-[1.02] tracking-[-0.02em] max-w-3xl">
               {current?.closing ?? next.label}
             </h2>
@@ -38,7 +38,7 @@ export function PageFlowFooter({ currentHref }: { currentHref: string }) {
             </p>
           </div>
           <div className="col-span-12 lg:col-span-4 flex flex-col items-start gap-5 lg:items-end">
-            <Link href={next.href} className="btn btn-accent w-full sm:w-auto justify-center">
+            <Link href={next.href} className="btn btn-accent min-h-11 w-full sm:w-auto justify-center">
               {label} <span aria-hidden="true">↗</span>
             </Link>
             {secondary.length > 0 ? (

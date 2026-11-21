@@ -4,6 +4,8 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import { display, body, mono } from "./fonts";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { ThemeUtility } from "@/components/layout/ThemeUtility";
+import { PageTransition } from "@/components/layout/PageTransition";
+import { ProgressBar } from "@/components/ui/ProgressBar";
 import "./globals.css";
 
 const BASE_URL = "https://www.gabrielnathanael.site";
@@ -114,8 +116,9 @@ export default function RootLayout({
             Skip to content
           </a>
           <main id="main" tabIndex={-1} className="page-shell">
-            {children}
+            <PageTransition>{children}</PageTransition>
           </main>
+          <ProgressBar />
           <ThemeUtility />
           {/* Vercel's SDK assets only exist on the Vercel platform; gating them
               keeps local builds free of 404 console errors. */}
