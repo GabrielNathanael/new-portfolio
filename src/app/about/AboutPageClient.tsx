@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
+import { usePrefersReducedMotion } from "@/components/motion/usePrefersReducedMotion";
 import type { Experience } from "@/lib/contentful/types";
 import { TechStack } from "@/components/sections/TechStack";
 import { PageFlowFooter } from "@/components/layout/PageFlowFooter";
@@ -57,14 +58,26 @@ function formatPeriod(job: Experience): string {
 
 export function AboutPageClient({ photo, resume, currentJobs }: Props) {
   const pageRef = useRef<HTMLDivElement>(null);
-  const prefersReducedMotion = useReducedMotion();
+  const prefersReducedMotion = usePrefersReducedMotion();
   const reduceMotion = !!prefersReducedMotion;
   const [openPrinciple, setOpenPrinciple] = useState<number | null>(0);
+  // Hover-only micro-translations must not fire on touch: a tap emulates hover
+  // on many mobile browsers and the 8px shift can push a full-width row past
+  // its container. Gate them behind a real fine pointer.
+  const [finePointer, setFinePointer] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(hover: hover) and (pointer: fine)");
+    const update = () => setFinePointer(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+  const canHover = finePointer && !reduceMotion;
 
   const setupHero = useCallback((api: StoryMotionApi) => {
-    const { gsap, q, reduce, simplify } = api;
+    const { gsap, q, reduce } = api;
     const stage = q(".about-hero-stage")[0];
-    if (!stage || reduce || simplify) return;
+    if (!stage || reduce) return;
 
     const words = q("[data-hero-title] .word");
     const layers = q(".about-hero [data-hero-el]");
@@ -161,7 +174,7 @@ export function AboutPageClient({ photo, resume, currentJobs }: Props) {
                         <div className="portrait-plate portrait-plate-main relative aspect-[4/5] overflow-hidden bg-[var(--surface)] sm:aspect-[3/4] lg:aspect-[4/5]">
                           <motion.div
                             className="absolute inset-0"
-                            whileHover={reduceMotion ? undefined : { scale: 1.06 }}
+                            whileHover={canHover ? { scale: 1.06 } : undefined}
                             transition={{ duration: 0.9, ease }}
                           >
                             <Image
@@ -190,26 +203,26 @@ export function AboutPageClient({ photo, resume, currentJobs }: Props) {
           </section>
 
           {/* Introduction */}
-          <section className="container-grid py-14 sm:py-20" aria-labelledby="portrait-heading">
+          <section className="about-intro-stage container-grid" aria-labelledby="portrait-heading">
             <div className="grid grid-cols-12 gap-8 lg:gap-12 items-start">
               <div className="col-span-12 lg:col-span-4">
                 <h2
                   id="portrait-heading"
                   data-split="words"
                   data-split-scroll
-                  className="display text-[clamp(2rem,4vw,3.2rem)] leading-[1.02] max-w-md"
+                  className="display text-[clamp(1.75rem,4vw,3.2rem)] leading-[1.02] max-w-md"
                 >
                   A builder at the intersection of product, interface, and system.
                 </h2>
                 <div className="fx-line mt-6 max-w-xs" />
               </div>
 
-              <div className="col-span-12 lg:col-span-8 flex flex-col gap-6">
-                <p data-from="right" className="text-lg sm:text-xl leading-relaxed text-[var(--foreground)] max-w-2xl">
+              <div className="col-span-12 lg:col-span-8 flex flex-col gap-3 sm:gap-6">
+                <p data-from="right" className="text-base sm:text-xl leading-relaxed text-[var(--foreground)] max-w-2xl">
                   I&apos;m a Software Engineer with{" "}
                   <span className="text-[var(--accent-strong)]">1+ year</span>{" "}
                   of experience building software and digital products, and a Computer
-                  Science graduate from Universitas Pendidikan Ganesha.
+                  Science graduate from Universitas Pendidikan Ganesha with a GPA of <span className="text-[var(--accent-strong)]">3.89</span>.
                 </p>
                 <p data-from="right" className="text-base sm:text-lg leading-relaxed text-[var(--foreground-muted)] max-w-2xl">
                   I work across the stack using{" "}
@@ -228,12 +241,9 @@ export function AboutPageClient({ photo, resume, currentJobs }: Props) {
                 </p>
 
                 {currentJobs.length > 0 && (
-                  <section aria-labelledby="now-heading" className="mt-6 border-t border-[var(--border)] pt-7">
+                  <section aria-labelledby="now-heading" className="mt-4 sm:mt-6 border-t border-[var(--border)] pt-5 sm:pt-7">
                     <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2 mb-5">
                       <p id="now-heading" className="kicker">Now</p>
-                      <p className="text-sm text-[var(--foreground-muted)]">
-                        Roles I&apos;m currently in
-                      </p>
                     </div>
                     <ul className="flex flex-col">
                       {currentJobs.map((job) => (
@@ -241,15 +251,15 @@ export function AboutPageClient({ photo, resume, currentJobs }: Props) {
                           key={job.id}
                           data-from="left"
                           data-clip="left"
-                          whileHover={reduceMotion ? undefined : { x: 8 }}
+                          whileHover={canHover ? { x: 8 } : undefined}
                           transition={{ duration: 0.35 }}
-                          className="grid grid-cols-12 gap-x-4 gap-y-1 py-4 border-b border-[var(--border)] first:pt-0 last:border-b-0 last:pb-0"
+                          className="grid grid-cols-12 gap-x-4 gap-y-1 py-3 sm:py-4 border-b border-[var(--border)] first:pt-0 last:border-b-0 last:pb-0"
                         >
                           <p className="col-span-12 sm:col-span-4 text-sm text-[var(--foreground-muted)] sm:pt-0.5">
                             {formatPeriod(job)}
                           </p>
                           <div className="col-span-12 sm:col-span-8">
-                            <p className="text-base sm:text-lg font-medium tracking-[-0.01em] text-[var(--foreground)]">
+                            <p className="text-base sm:text-lg font-medium tracking-[-0.01em] text-[var(--foreground)] break-words">
                               {job.position}
                               <span className="text-[var(--foreground-muted)] font-normal"> at </span>
                               {job.company}
@@ -277,7 +287,7 @@ export function AboutPageClient({ photo, resume, currentJobs }: Props) {
                 )}
 
                 {resume && (
-                  <div data-from="bottom" className="pt-2">
+                  <div data-from="bottom" className="pt-1 sm:pt-2">
                     <a
                       href={resume}
                       target="_blank"
@@ -317,86 +327,92 @@ export function AboutPageClient({ photo, resume, currentJobs }: Props) {
             <TechStack variant="about" />
           </div>
 
-          {/* Principles */}
+          {/* Principles — opt-in presentation slide: the heading, copy and all
+              principle rows reveal together on one shared scroll band while the
+              section enters. The full viewport is the STOP; no pin, so scroll
+              stays smooth and sections below keep their own animation. */}
           <section
-            className="container-grid py-14 sm:py-20"
+           
+            className="container-grid py-10 sm:py-14"
             aria-labelledby="philosophy-heading"
           >
-            <div className="grid grid-cols-12 gap-6 mb-10 items-end">
-              <div className="col-span-12 lg:col-span-6">
-                <p data-from="left" className="kicker mb-3">Principles</p>
-                <h2
-                  id="philosophy-heading"
-                  data-split="words"
-                  data-split-scroll
-                  className="display text-[clamp(2rem,4vw,3.2rem)] leading-[1.02]"
-                >
-                  How I think about work
-                </h2>
-              </div>
-              <p
-                data-from="right"
-                className="col-span-12 lg:col-span-6 text-[var(--foreground-muted)] text-base sm:text-lg leading-relaxed max-w-2xl lg:justify-self-end"
-              >
-                A few principles that shape how I learn, build, and ship — kept simple,
-                practiced often, and refined through real projects.
-              </p>
-            </div>
-
-            <div className="border-t border-[var(--border)]">
-              {values.map((v, i) => {
-                const open = openPrinciple === i;
-                return (
-                  <motion.div
-                    key={v.title}
-                    data-from={i % 2 === 0 ? "left" : "right"}
-                    className="border-b border-[var(--border)]"
+            <div className="w-full">
+              <div className="grid grid-cols-12 gap-6 mb-7 items-end">
+                <div className="col-span-12 lg:col-span-6">
+                  <p data-from="left" className="kicker mb-3">Principles</p>
+                  <h2
+                    id="philosophy-heading"
+                    data-split="words"
+                    data-split-scroll
+                    className="display text-[clamp(2rem,4vw,3.2rem)] leading-[1.02]"
                   >
-                    <motion.button
-                      type="button"
-                      onClick={() => setOpenPrinciple(open ? null : i)}
-                      aria-expanded={open}
-                      aria-controls={`principle-${i}`}
-                      whileHover={reduceMotion ? undefined : { x: 8 }}
-                      transition={{ duration: 0.35 }}
-                      className="grid grid-cols-12 gap-4 sm:gap-8 w-full text-left py-6 sm:py-8 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                    How I think about work
+                  </h2>
+                </div>
+                <p
+                  data-from="right"
+                  className="col-span-12 lg:col-span-6 text-[var(--foreground-muted)] text-base sm:text-lg leading-relaxed max-w-2xl lg:justify-self-end"
+                >
+                  A few principles that shape how I learn, build, and ship — kept simple,
+                  practiced often, and refined through <span className="accent-word">real projects</span>.
+                </p>
+              </div>
+
+              <div className="border-t border-[var(--border)]">
+                {values.map((v, i) => {
+                  const open = openPrinciple === i;
+                  return (
+                    <motion.div
+                      key={v.title}
+                      data-from={i % 2 === 0 ? "left" : "right"}
+                      className="border-b border-[var(--border)]"
                     >
-                      <span className="col-span-12 flex items-start justify-between gap-4">
-                        <span className="text-xl sm:text-2xl font-semibold tracking-[-0.02em] text-[var(--foreground)]">
-                          {v.title}
+                      <motion.button
+                        type="button"
+                        onClick={() => setOpenPrinciple(open ? null : i)}
+                        aria-expanded={open}
+                        aria-controls={`principle-${i}`}
+                        whileHover={canHover ? { x: 8 } : undefined}
+                        transition={{ duration: 0.35 }}
+                        className="grid grid-cols-12 gap-4 sm:gap-8 w-full min-w-0 text-left py-5 sm:py-6 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                      >
+                        <span className="col-span-12 flex items-start justify-between gap-4">
+                          <span className="text-xl sm:text-2xl font-semibold tracking-[-0.02em] text-[var(--foreground)]">
+                            {v.title}
+                          </span>
+                          <motion.span
+                            aria-hidden="true"
+                            animate={{ rotate: open ? 45 : 0 }}
+                            transition={{ duration: 0.35, ease }}
+                            className="mt-1 inline-block text-xl text-[var(--foreground-faint)]"
+                          >
+                            +
+                          </motion.span>
                         </span>
-                        <motion.span
-                          aria-hidden="true"
-                          animate={{ rotate: open ? 45 : 0 }}
-                          transition={{ duration: 0.35, ease }}
-                          className="mt-1 inline-block text-xl text-[var(--foreground-faint)]"
-                        >
-                          +
-                        </motion.span>
-                      </span>
-                    </motion.button>
-                    <AnimatePresence initial={false}>
-                      {open ? (
-                        <motion.div
-                          key="body"
-                          id={`principle-${i}`}
-                          initial={{ height: 0, opacity: 0 }}
-                          animate={{ height: "auto", opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }}
-                          transition={{ duration: 0.4, ease }}
-                          className="overflow-hidden"
-                        >
-                          <div className="grid grid-cols-12 gap-4 sm:gap-8 pb-7">
-                            <p className="col-span-12 text-[var(--foreground-muted)] leading-relaxed max-w-3xl text-base sm:text-lg">
-                              {v.body}
-                            </p>
-                          </div>
-                        </motion.div>
-                      ) : null}
-                    </AnimatePresence>
-                  </motion.div>
-                );
-              })}
+                      </motion.button>
+                      <AnimatePresence initial={false}>
+                        {open ? (
+                          <motion.div
+                            key="body"
+                            id={`principle-${i}`}
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: "auto", opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={{ duration: 0.4, ease }}
+                            className="overflow-hidden"
+                          >
+                            <div className="grid grid-cols-12 gap-4 sm:gap-8 pb-7">
+                              <p className="col-span-12 min-w-0 text-[var(--foreground-muted)] leading-relaxed max-w-3xl text-base sm:text-lg break-words">
+                                {v.body}
+                              </p>
+                            </div>
+                          </motion.div>
+                        ) : null}
+                      </AnimatePresence>
+                    </motion.div>
+                  );
+                })}
+              </div>
             </div>
           </section>
 

@@ -44,7 +44,7 @@ export function PageFlowFooter({ currentHref }: { currentHref: string }) {
             {secondary.length > 0 ? (
               <div className="flex flex-wrap gap-x-6 gap-y-2 lg:justify-end">
                 {secondary.map((link) => (
-                  <Link key={link.href} href={link.href} className="explore-link">
+                  <Link key={link.href} href={link.href} className="explore-pill">
                     {link.label} <span className="explore-arrow" aria-hidden="true">↗</span>
                   </Link>
                 ))}

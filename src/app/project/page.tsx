@@ -25,16 +25,22 @@ export const metadata: Metadata = {
 
 export default async function ProjectPage() {
   const allProjects = await getProjects();
-  const featured = allProjects.filter((project) => project.featured);
-  const remaining = allProjects.filter((project) => !project.featured);
-  const highlights =
-    featured.length > 0
-      ? featured
-      : allProjects.length > 0
-        ? [allProjects[0]]
-        : [];
-  const archive =
-    featured.length > 0 ? remaining : allProjects.slice(highlights.length);
+  // Featured first (by sort order, then newest), then the rest by newest.
+  // The leading items drive the large editorial scenes; the UI itself never
+  // labels any project as "featured".
+  const rank = (a: (typeof allProjects)[number], b: (typeof allProjects)[number]) => {
+    if (!!a.featured !== !!b.featured) return a.featured ? -1 : 1;
+    if (a.featured && b.featured && a.sortOrder !== b.sortOrder) {
+      return a.sortOrder - b.sortOrder;
+    }
+    if (b.year !== a.year) return (b.year || 0) - (a.year || 0);
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  };
+  const ordered = [...allProjects].sort(rank);
+  const featuredCount = ordered.filter((p) => p.featured).length;
+  const sceneCount = featuredCount > 0 ? featuredCount : Math.min(2, ordered.length);
+  const highlights = ordered.slice(0, sceneCount);
+  const archive = ordered.slice(sceneCount);
 
   return (
     <ProjectPageClient

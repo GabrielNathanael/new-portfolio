@@ -29,7 +29,7 @@ export const FLOW_STEPS: FlowStep[] = [
     href: "/about",
     label: "About",
     descriptor: "The person behind the work — story, principles, and where things stand now.",
-    closing: "Where this goes next.",
+    closing: "The work is where these ideas take shape.",
   },
   {
     id: "experience",
@@ -42,7 +42,7 @@ export const FLOW_STEPS: FlowStep[] = [
     id: "project",
     href: "/project",
     label: "Projects",
-    descriptor: "Featured builds, then the complete archive — every project and its links.",
+    descriptor: "The things I have built, from recent work to earlier experiments.",
     closing: "What I learned along the way is here too.",
   },
   {
@@ -86,12 +86,12 @@ export function continueLabel(next: FlowStep): string {
  * so the footer never shows two links to the same route.
  */
 export const CLOSING_LINKS: Record<string, { href: string; label: string }[]> = {
-  "/about": [{ href: "/project", label: "Explore projects" }],
-  "/experience": [{ href: "/about", label: "About me" }],
-  "/project": [{ href: "/experience", label: "See my experience" }],
-  "/certificates": [{ href: "/project", label: "Back to projects" }],
+  "/about": [{ href: "/project", label: "Browse the work" }],
+  "/experience": [{ href: "/about", label: "Meet Gabriel" }],
+  "/project": [{ href: "/experience", label: "Follow the journey" }],
+  "/certificates": [{ href: "/project", label: "Browse the work" }],
   "/contact": [
-    { href: "/about", label: "Meet the person" },
-    { href: "/project", label: "See the work" },
+    { href: "/about", label: "Meet Gabriel" },
+    { href: "/project", label: "Browse the work" },
   ],
 };

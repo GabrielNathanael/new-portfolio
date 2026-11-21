@@ -4,13 +4,13 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { useReducedMotion } from "framer-motion";
 import { PageFlowFooter } from "@/components/layout/PageFlowFooter";
 import { AtmosphereCanvas } from "@/components/motion/AtmosphereCanvas";
 import {
   useStoryMotion,
   type StoryMotionApi,
 } from "@/components/motion/useStoryMotion";
+import { usePrefersReducedMotion } from "@/components/motion/usePrefersReducedMotion";
 import type { Experience } from "@/lib/contentful/types";
 
 interface Props {
@@ -131,7 +131,7 @@ function ExperienceDetails({ exp }: { exp: Experience }) {
 
 export function ExperiencePageClient({ experiences }: Props) {
   const pageRef = useRef<HTMLDivElement>(null);
-  const prefersReducedMotion = useReducedMotion();
+  const prefersReducedMotion = usePrefersReducedMotion();
   const reduceMotion = !!prefersReducedMotion;
 
   const derived = useMemo(() => {
@@ -176,59 +176,96 @@ export function ExperiencePageClient({ experiences }: Props) {
 
   /**
    * The horizontal story. Pinned + scrubbed + snapped on desktop, with a
-   * measurement guard: if any panel's real content is taller than the pinned
-   * viewport, we switch to a native scroll-snap track so nothing is clipped.
-   * Mobile is handled by CSS (stacked editorial panels, no pin).
+   * measurement guard: if any panel's real content is taller than the *clipped*
+   * viewport height, we switch to a native scroll-snap track so nothing is
+   * clipped. Mobile is handled by CSS (stacked editorial panels, no pin).
+   *
+   * Everything lives in a gsap.matchMedia context so ScrollTriggers/pins are
+   * reverted automatically when the breakpoint changes or on unmount. A short
+   * debounced rebuild re-runs the fit guard on resize (including height-only
+   * changes, which matchMedia alone does not observe).
    */
   useEffect(() => {
     const root = pageRef.current;
     if (!root) return;
     const section = root.querySelector<HTMLElement>(".exp-horizontal");
     const track = root.querySelector<HTMLElement>("[data-exp-track]");
+    const viewport = root.querySelector<HTMLElement>(".exp-viewport");
     const dots = Array.from(root.querySelectorAll<HTMLElement>("[data-exp-dot]"));
     const fill = root.querySelector<HTMLElement>("[data-exp-fill]");
     const panels = Array.from(root.querySelectorAll<HTMLElement>(".exp-panel"));
-    if (!section || !track || panels.length === 0) return;
+    if (!section || !track || !viewport || panels.length === 0) return;
 
     gsap.registerPlugin(ScrollTrigger);
     let mm: ReturnType<typeof gsap.matchMedia> | null = null;
     let cancelled = false;
+    let resizeTimer = 0;
+    const steps = Math.max(1, panels.length - 1);
+    const inners = panels.map((panel) =>
+      panel.querySelector<HTMLElement>(".exp-panel-inner")
+    );
 
-    const setup = () => {
+    const resetUi = () => {
+      section.classList.remove("exp-native");
+      dots.forEach((dot) => { dot.dataset.active = "false"; });
+      if (dots[0]) dots[0].dataset.active = "true";
+      if (fill) gsap.set(fill, { scaleX: 0 });
+    };
+
+    const build = () => {
       if (cancelled) return;
       mm = gsap.matchMedia();
+
       mm.add("(min-width: 900px)", () => {
-        // Guard: never pin content that cannot fit. The reserve covers the
-        // progress rail and the stage's vertical padding.
-        const overflows = panels.some((panel) => {
+        // Measure in the pinned layout. Reading clientHeight forces a reflow,
+        // so this is correct even if the native fallback was active before.
+        // The stage is a fixed-height flex column: after padding + gap +
+        // progress rail the viewport flex-shrinks, and its clientHeight is
+        // the REAL clipped height (not window.innerHeight minus a magic 32).
+        section.classList.remove("exp-native");
+        const available = viewport.clientHeight || window.innerHeight - 80;
+        const fits = panels.every((panel) => {
           const inner = panel.querySelector<HTMLElement>(".exp-panel-inner");
-          return !!inner && inner.scrollHeight > window.innerHeight - 32;
+          return !inner || inner.scrollHeight <= available + 1;
         });
 
-        if (reduceMotion || overflows) {
+        if (reduceMotion || panels.length < 2 || !fits) {
           section.classList.add("exp-native");
-          return () => section.classList.remove("exp-native");
+          return () => resetUi();
         }
 
         const distance = () => Math.max(0, track.scrollWidth - window.innerWidth);
-        const setFill = fill
-          ? gsap.quickTo(fill, "scaleX", { duration: 0.35, ease: "power2.out" })
-          : null;
+        const setFill = fill ? gsap.quickTo(fill, "scaleX", { duration: 0.35, ease: "power2.out" }) : null;
 
-        // The container tween stays linear so it can drive per-panel triggers.
-        const horizontal = gsap.to(track, {
+        // Hide the incoming panels before any scroll so their entrance is
+        // driven purely by the main timeline's progress below.
+        inners.forEach((inner, i) => {
+          if (inner && i > 0) gsap.set(inner, { opacity: 0, y: 26 });
+        });
+
+        // A single pinned, scrubbed timeline drives the whole story. Panel
+        // entrances are computed from its progress instead of child
+        // ScrollTriggers with `containerAnimation`: cross-referenced triggers
+        // are the source of GSAP's "Cannot read properties of undefined
+        // (reading 'end')" when a matchMedia context is reverted during a
+        // refresh. This keeps the visual behavior with no fragile references.
+        gsap.to(track, {
           x: () => -distance(),
           ease: "none",
           scrollTrigger: {
             trigger: section,
             start: "top top",
             end: () => `+=${Math.max(distance(), 1)}`,
+            // A short scrub keeps the painted position close to the true
+            // scroll position when snap fires — no lag-induced overshoot.
             scrub: 1,
             pin: true,
             anticipatePin: 1,
             invalidateOnRefresh: true,
             snap: {
-              snapTo: 1 / Math.max(1, panels.length - 1),
+              // Explicit nearest-panel rounding avoids increment drift and
+              // guarantees each of the N panels is a snap target.
+              snapTo: (value: number) => Math.round(value * steps) / steps,
               duration: { min: 0.3, max: 0.5 },
               delay: 0.18,
               ease: "power2.inOut",
@@ -237,56 +274,78 @@ export function ExperiencePageClient({ experiences }: Props) {
             },
             onUpdate: (self) => {
               setFill?.(self.progress);
-              const active = Math.round(self.progress * (panels.length - 1));
+              const active = Math.round(self.progress * steps);
               dots.forEach((dot, i) => {
                 const value = i === active ? "true" : "false";
                 if (dot.dataset.active !== value) dot.dataset.active = value;
+              });
+              // Eased entrance as each subsequent role enters from the right.
+              inners.forEach((inner, i) => {
+                if (!inner || i === 0) return;
+                const from = Math.max(0, (i - 0.9) / steps);
+                const to = Math.min(1, (i - 0.45) / steps);
+                const local = gsap.utils.clamp(
+                  0, 1, (self.progress - from) / Math.max(0.0001, to - from)
+                );
+                gsap.set(inner, { opacity: local, y: (1 - local) * 26 });
               });
             },
           },
         });
 
-        // Subtle, eased entrance as each subsequent role enters from the right.
-        panels.forEach((panel, i) => {
-          if (i === 0) return;
-          const inner = panel.querySelector<HTMLElement>(".exp-panel-inner");
-          if (!inner) return;
-          gsap.fromTo(
-            inner,
-            { opacity: 0, y: 26 },
-            {
-              opacity: 1,
-              y: 0,
-              ease: "none",
-              scrollTrigger: {
-                trigger: panel,
-                containerAnimation: horizontal,
-                start: "left 90%",
-                end: "left 45%",
-                scrub: true,
-              },
-            }
-          );
-        });
-
         return () => {
-          section.classList.remove("exp-native");
-          dots.forEach((dot) => { dot.dataset.active = "false"; });
-          if (fill) gsap.set(fill, { scaleX: 0 });
+          // gsap.matchMedia reverts the tweens/ScrollTriggers for us; only
+          // restore DOM/UI state here.
+          resetUi();
+          gsap.set(track, { clearProps: "transform" });
         };
       });
     };
 
-    // Measure after webfonts settle so the height guard is truthful.
+    // Coalesce refreshes into one per frame, outside the synchronous
+    // revert/build stack. Refreshing while triggers are being torn down is
+    // what can leave GSAP iterating a stale trigger array (the undefined
+    // `.end` crash).
+    let refreshRaf = 0;
+    const scheduleRefresh = () => {
+      if (refreshRaf) return;
+      refreshRaf = requestAnimationFrame(() => {
+        refreshRaf = 0;
+        if (!cancelled) ScrollTrigger.refresh();
+      });
+    };
+
+    const rebuild = () => {
+      mm?.revert();
+      mm = null;
+      build();
+      scheduleRefresh();
+    };
+
+    // Measure after webfonts settle so the fit guard is truthful.
     if (typeof document !== "undefined" && document.fonts?.ready) {
-      document.fonts.ready.then(setup);
+      document.fonts.ready.then(() => {
+        if (!cancelled) { build(); scheduleRefresh(); }
+      });
     } else {
-      setup();
+      build();
+      scheduleRefresh();
     }
+
+    const onResize = () => {
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(rebuild, 180);
+    };
+    window.addEventListener("resize", onResize);
 
     return () => {
       cancelled = true;
+      window.clearTimeout(resizeTimer);
+      if (refreshRaf) cancelAnimationFrame(refreshRaf);
+      window.removeEventListener("resize", onResize);
       mm?.revert();
+      mm = null;
+      section.classList.remove("exp-native");
     };
   }, [reduceMotion, experiences.length]);
 
@@ -325,7 +384,7 @@ export function ExperiencePageClient({ experiences }: Props) {
                     data-hero-el
                     className="col-span-12 md:col-span-7 text-base sm:text-lg leading-relaxed text-[var(--foreground-muted)]"
                   >
-                    My roles and responsibilities, from the most recent back to the start.
+                    My <span className="accent-word">roles and responsibilities</span>, from the most recent back to the start.
                   </p>
                   <div
                     data-hero-el

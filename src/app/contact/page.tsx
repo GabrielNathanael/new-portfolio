@@ -1,8 +1,10 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
+import { usePrefersReducedMotion } from "@/components/motion/usePrefersReducedMotion";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Toaster, toast } from "sonner";
 import { PageFlowFooter } from "@/components/layout/PageFlowFooter";
 import { AtmosphereCanvas } from "@/components/motion/AtmosphereCanvas";
@@ -33,7 +35,7 @@ export default function ContactPage() {
   const [submitted, setSubmitted] = useState(false);
   const [focusedField, setFocusedField] = useState<FormField | null>(null);
 
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
   const reduceMotion = !!shouldReduceMotion;
 
   const pageRef = useRef<HTMLDivElement>(null);
@@ -42,8 +44,8 @@ export default function ContactPage() {
   const messageRef = useRef<HTMLTextAreaElement>(null);
 
   const setupHero = useCallback((api: StoryMotionApi) => {
-    const { gsap, q, reduce, simplify } = api;
-    if (reduce || simplify) return;
+    const { gsap, q, reduce } = api;
+    if (reduce) return;
 
     const lines = q("[data-hero-title] .line");
     const layers = q(".contact-hero [data-hero-el]");
@@ -81,6 +83,19 @@ export default function ContactPage() {
   }, []);
 
   useStoryMotion(pageRef, setupHero);
+
+  // Swapping the form for the success view (and back) changes the document
+  // height below the fold. Refresh scroll-driven triggers once the shared
+  // AnimatePresence transition has settled so downstream reveals stay aligned.
+  const isFirstRender = useRef(true);
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+    const id = window.setTimeout(() => ScrollTrigger.refresh(), 1000);
+    return () => window.clearTimeout(id);
+  }, [submitted]);
 
   const validate = () => {
     const next = { name: "", email: "", message: "" };
@@ -218,7 +233,7 @@ export default function ContactPage() {
                     className="mt-6 sm:mt-8 max-w-2xl text-base sm:text-lg leading-relaxed text-[var(--foreground-muted)]"
                   >
                     If you have a role, a product, or a collaboration in mind, write a few lines below. I read every message
-                    and reply with care.
+                    and <span className="accent-word">reply with care</span>.
                   </p>
                 </div>
                 <div data-hero-rule className="edge-rule mt-10 sm:mt-14 w-full" aria-hidden="true" />
@@ -307,7 +322,7 @@ export default function ContactPage() {
                               placeholder="Your name"
                               aria-invalid={errors.name ? true : undefined}
                               aria-describedby={errors.name ? fieldErrorId("name") : undefined}
-                              className={inputBase}
+                              className={`${inputBase} min-h-[44px]`}
                               style={inputBorder("name")}
                             />
                             {renderError("name")}
@@ -329,7 +344,7 @@ export default function ContactPage() {
                               placeholder="you@example.com"
                               aria-invalid={errors.email ? true : undefined}
                               aria-describedby={errors.email ? fieldErrorId("email") : undefined}
-                              className={inputBase}
+                              className={`${inputBase} min-h-[44px]`}
                               style={inputBorder("email")}
                             />
                             {renderError("email")}
@@ -402,6 +417,7 @@ export default function ContactPage() {
 
           {/* Direct contact details */}
           <section className="container-grid pb-16 sm:pb-24" aria-labelledby="channels-title">
+            <div className="w-full">
             <div className="fx-line w-full" aria-hidden="true" />
             <div className="grid grid-cols-12 gap-8 lg:gap-12 pt-10 sm:pt-14">
               <div className="col-span-12 lg:col-span-4">
@@ -423,7 +439,7 @@ export default function ContactPage() {
                     <p className="text-label text-[var(--foreground-faint)] mb-2">Email</p>
                     <a
                       href="mailto:gabrielnathanael81@gmail.com"
-                      className="inline-flex min-h-[44px] items-center text-[var(--foreground)] hover:text-[var(--accent-strong)] transition-colors"
+                      className="inline-flex max-w-full min-h-[44px] items-center break-all text-[var(--foreground)] hover:text-[var(--accent-strong)] transition-colors"
                     >
                       gabrielnathanael81@gmail.com
                     </a>
@@ -449,7 +465,7 @@ export default function ContactPage() {
                         href={item.href}
                         target={item.href.startsWith("mailto:") ? undefined : "_blank"}
                         rel={item.href.startsWith("mailto:") ? undefined : "noopener noreferrer"}
-                        className="group inline-flex min-h-[44px] items-center gap-2 text-[var(--foreground)] hover:text-[var(--accent-strong)] transition-colors"
+                        className="group inline-flex max-w-full min-h-[44px] items-center gap-2 break-words text-[var(--foreground)] hover:text-[var(--accent-strong)] transition-colors"
                       >
                         <span>{item.handle}</span>
                         <span aria-hidden="true" className="text-[var(--foreground-faint)] transition-colors group-hover:text-[var(--accent)]">↗</span>
@@ -465,16 +481,9 @@ export default function ContactPage() {
                   <p className="mt-3 text-[var(--foreground-muted)] leading-relaxed">
                     Thoughtful messages, clear ideas, and honest collaborations — always welcome.
                   </p>
-                  <div className="mt-6 flex flex-wrap gap-x-7 gap-y-3">
-                    <Link href="/about" className="explore-link">
-                      Meet the person <span className="explore-arrow" aria-hidden="true">↗</span>
-                    </Link>
-                    <Link href="/project" className="explore-link">
-                      See the work <span className="explore-arrow" aria-hidden="true">↗</span>
-                    </Link>
-                  </div>
                 </div>
               </div>
+            </div>
             </div>
           </section>
 

@@ -15,7 +15,7 @@ export type StoryMotionApi = {
   q: Selector;
   reduce: boolean;
   simplify: boolean;
-  scrubReveal: number;
+  scrubReveal: number | boolean;
   scrubHero: number;
   scrubParallax: number | boolean;
   splits: SplitText[];
@@ -24,11 +24,11 @@ export type StoryMotionApi = {
 /**
  * Shared scroll-story engine for the inner pages.
  *
- * Provides: plugin registration, Lenis smooth scroll (desktop only),
- * SplitText kinetic headings, scrubbed parallax, directional clip reveals,
- * velocity skew, reduced-motion fallbacks and full cleanup. Pages can add
- * their own bespoke pinned scenes through `onSetup`, which runs *inside* the
- * gsap.context so its animations are reverted automatically.
+ * Provides: plugin registration, Lenis smooth scroll (fine-pointer desktop
+ * only), SplitText kinetic headings, scrubbed parallax, directional clip
+ * reveals, velocity skew, reduced-motion fallbacks and full cleanup. Pages can
+ * add their own bespoke pinned scenes through `onSetup`, which runs *inside*
+ * the gsap.context so its animations are reverted automatically.
  */
 export function useStoryMotion(
   rootRef: RefObject<HTMLElement | null>,
@@ -56,14 +56,47 @@ export function useStoryMotion(
       registered = true;
     }
 
+    // --- Lenis lifecycle ---------------------------------------------------
+    // Smooth scrolling is strictly opt-in: no reduced motion, no touch/coarse
+    // pointers, no small viewports. Native scrolling is the fallback so touch
+    // devices never get two competing scroll systems ("double scrolling").
     let lenis: Lenis | null = null;
     let onTick: ((time: number) => void) | null = null;
+    const lenisUnsubs: Array<() => void> = [];
+    let lagSmoothingChanged = false;
+    let resetVelocityFx: (() => void) | null = null;
+
+    const stopLenis = () => {
+      // Unsubscribe explicitly (Lenis.destroy also clears its emitter, but
+      // doing it here keeps cleanup correct if the library changes).
+      lenisUnsubs.splice(0).forEach((off) => off());
+      // Never leave elements frozen at their last scroll velocity when Lenis
+      // is torn down mid-session.
+      resetVelocityFx?.();
+      resetVelocityFx = null;
+      if (onTick) {
+        gsap.ticker.remove(onTick);
+        onTick = null;
+      }
+      // lagSmoothing is global state — restore the GSAP defaults on teardown
+      // so other animations on the next route are not left unsmoothed.
+      if (lagSmoothingChanged) {
+        gsap.ticker.lagSmoothing(500, 33);
+        lagSmoothingChanged = false;
+      }
+      if (lenis) {
+        lenis.destroy();
+        lenis = null;
+      }
+    };
+
     if (!reduce && !simplify && options?.lenis !== false) {
       lenis = new Lenis({ duration: 1.15, smoothWheel: true, syncTouch: false });
-      lenis.on("scroll", ScrollTrigger.update);
+      lenisUnsubs.push(lenis.on("scroll", ScrollTrigger.update));
       onTick = (time: number) => lenis?.raf(time * 1000);
       gsap.ticker.add(onTick);
       gsap.ticker.lagSmoothing(0);
+      lagSmoothingChanged = true;
     }
 
     const splits: SplitText[] = [];
@@ -118,11 +151,17 @@ export function useStoryMotion(
           const setShift = shiftEls.length
             ? gsap.quickTo(shiftEls, "y", { duration: 0.6, ease: "power3.out" })
             : null;
-          lenis.on("scroll", (e: { velocity?: number }) => {
-            const v = e.velocity || 0;
-            setSkew?.(gsap.utils.clamp(-3, 3, v / 130));
-            setShift?.(gsap.utils.clamp(-10, 10, v / 60));
-          });
+          lenisUnsubs.push(
+            lenis.on("scroll", (e: { velocity?: number }) => {
+              const v = e.velocity || 0;
+              setSkew?.(gsap.utils.clamp(-3, 3, v / 130));
+              setShift?.(gsap.utils.clamp(-10, 10, v / 60));
+            })
+          );
+          resetVelocityFx = () => {
+            if (skewEls.length) gsap.set(skewEls, { skewX: 0 });
+            if (shiftEls.length) gsap.set(shiftEls, { y: 0 });
+          };
         }
 
         // --- Parallax depth ---
@@ -202,7 +241,7 @@ export function useStoryMotion(
         // --- Kinetic section headings (hero is driven by its own pin) ---
         gsap.utils.toArray<HTMLElement>("[data-split-scroll]", root).forEach((el) => {
           if (el.closest("[data-page-hero]")) return;
-          const lines = el.querySelectorAll(".line, .word");
+          const lines = el.querySelectorAll<HTMLElement>(".line, .word");
           if (!lines.length) return;
           gsap.fromTo(
             lines,
@@ -235,24 +274,51 @@ export function useStoryMotion(
       });
     }, root);
 
-    const raf = requestAnimationFrame(() => ScrollTrigger.refresh());
-    const onResize = () => ScrollTrigger.refresh();
-    const onLoad = () => ScrollTrigger.refresh();
-    window.addEventListener("resize", onResize);
+    // --- Refresh discipline ------------------------------------------------
+    // ScrollTrigger already refreshes itself on resize/load. Schedule a single
+    // coalesced refresh per frame instead of one per event (which used to
+    // cause visible jank while resizing) and also refresh after webfonts land.
+    let cancelled = false;
+    let refreshRaf = 0;
+    const scheduleRefresh = () => {
+      if (refreshRaf) return;
+      refreshRaf = requestAnimationFrame(() => {
+        refreshRaf = 0;
+        if (!cancelled) ScrollTrigger.refresh();
+      });
+    };
+    scheduleRefresh();
+    document.fonts?.ready.then(() => {
+      if (!cancelled) scheduleRefresh();
+    });
+
+    const onResize = () => scheduleRefresh();
+    const onLoad = () => scheduleRefresh();
+    window.addEventListener("resize", onResize, { passive: true });
     window.addEventListener("load", onLoad);
 
+    // If the viewport becomes touch-sized/coarse (or motion preference turns
+    // on) mid-session, drop Lenis immediately so native scrolling takes over.
+    const layoutMq = window.matchMedia("(pointer: coarse), (max-width: 767px)");
+    const reduceMq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const onModeChange = () => {
+      if ((layoutMq.matches || reduceMq.matches) && lenis) stopLenis();
+    };
+    layoutMq.addEventListener?.("change", onModeChange);
+    reduceMq.addEventListener?.("change", onModeChange);
+
     return () => {
-      cancelAnimationFrame(raf);
+      cancelled = true;
+      if (refreshRaf) cancelAnimationFrame(refreshRaf);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("load", onLoad);
+      layoutMq.removeEventListener?.("change", onModeChange);
+      reduceMq.removeEventListener?.("change", onModeChange);
       ctx.revert();
       splits.forEach((s) => {
         try { s.revert(); } catch { /* noop */ }
       });
-      if (lenis) {
-        if (onTick) gsap.ticker.remove(onTick);
-        lenis.destroy();
-      }
+      stopLenis();
     };
   }, [rootRef]);
 }

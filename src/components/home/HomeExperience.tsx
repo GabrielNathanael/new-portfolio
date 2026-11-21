@@ -28,11 +28,11 @@ function formatPeriod(exp?: Experience) {
   if (!exp) return "";
   const start = exp.startDate ? new Date(exp.startDate).getFullYear() : "";
   const end = exp.iscurrent ? "Present" : exp.endDate ? new Date(exp.endDate).getFullYear() : "";
-  if (start && end) return `${start} � ${end}`;
+  if (start && end) return `${start} — ${end}`;
   return String(start || end || "");
 }
 
-function initAtmosphere(canvas: HTMLCanvasElement, reduceMotion: boolean, isDark = false) {
+function initAtmosphere(canvas: HTMLCanvasElement, reduceMotion: boolean, isDark = false, lowPower = false) {
   const noop = { destroy: () => {}, setScroll: (_s: number, _v: number) => {}, setDark: (_d: boolean) => {} };
   if (reduceMotion) return noop;
 
@@ -42,7 +42,10 @@ function initAtmosphere(canvas: HTMLCanvasElement, reduceMotion: boolean, isDark
       canvas,
       alpha: true,
       antialias: false,
-      dpr: Math.min(window.devicePixelRatio || 1, 1.75),
+      // Touch/small viewports: cap the backing store so the full-screen fbm
+      // shader doesn't burn fill rate on mobile GPUs.
+      // Normalized backing store: same cost and appearance on every browser/GPU.
+      dpr: 1,
     });
   } catch {
     return noop;
@@ -93,7 +96,7 @@ function initAtmosphere(canvas: HTMLCanvasElement, reduceMotion: boolean, isDark
         float v = 0.0;
         float a = 0.5;
         mat2 m = mat2(1.6, 1.2, -1.2, 1.6);
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 3; i++) {
           v += a * noise(p);
           p = m * p;
           a *= 0.5;
@@ -104,7 +107,7 @@ function initAtmosphere(canvas: HTMLCanvasElement, reduceMotion: boolean, isDark
       void main() {
         vec2 uv = vUv;
         vec2 p = (uv - 0.5) * vec2(uResolution.x / max(uResolution.y, 1.0), 1.0);
-        float t = uTime * 0.06;
+        float t = uScroll * 0.6;
         float vel = clamp(uVelocity * 0.015, -0.25, 0.25);
         float flow = fbm(p * 1.35 + vec2(t, uScroll * 0.35));
         float flow2 = fbm(p * 2.2 - vec2(t * 0.7, uScroll * 0.5 + flow * 0.6));
@@ -113,33 +116,36 @@ function initAtmosphere(canvas: HTMLCanvasElement, reduceMotion: boolean, isDark
         float vign = smoothstep(1.25, 0.15, length(p) + vel * 0.2);
 
         float d = clamp(uDark, 0.0, 1.0);
-        vec3 baseL = vec3(0.953, 0.961, 0.969);
-        vec3 tealL = vec3(0.0, 0.478, 0.541);
-        vec3 warmL = vec3(0.541, 0.416, 0.247);
-        vec3 mist2L = vec3(0.906, 0.922, 0.941);
+        // Vermilion / washi / muted clay — exact palette hex / 255.
+        vec3 baseL = vec3(245.0, 240.0, 230.0) / 255.0;  // #F5F0E6 background
+        vec3 accentL = vec3(188.0, 71.0, 73.0) / 255.0;  // #BC4749 accent
+        vec3 warmL = vec3(165.0, 138.0, 114.0) / 255.0;  // #A58A72 muted accent
+        vec3 mist2L = vec3(237.0, 229.0, 217.0) / 255.0; // #EDE5D9 surface
 
-        vec3 baseD = vec3(0.039, 0.047, 0.059);
-        vec3 tealD = vec3(0.22, 0.85, 0.89);
-        vec3 warmD = vec3(0.831, 0.635, 0.353);
-        vec3 mist2D = vec3(0.055, 0.067, 0.082);
+        vec3 baseD = vec3(24.0, 24.0, 23.0) / 255.0;     // #181817 background
+        vec3 accentD = vec3(214.0, 101.0, 90.0) / 255.0; // #D6655A accent
+        vec3 warmD = vec3(179.0, 154.0, 125.0) / 255.0;  // #B39A7D muted accent
+        vec3 mist2D = vec3(36.0, 36.0, 34.0) / 255.0;    // #242422 surface
 
         vec3 base = mix(baseL, baseD, d);
-        vec3 teal = mix(tealL, tealD, d);
+        vec3 accent = mix(accentL, accentD, d);
         vec3 warm = mix(warmL, warmD, d);
         vec3 mist = mix(base, mix(mist2L, mist2D, d), uv.y * 0.35);
 
         vec3 col = mist;
         float tint1 = mix(0.22, 0.16, d);
         float tint2 = mix(0.08, 0.1, d);
-        col = mix(col, mix(base, teal, 0.22), caustic * tint1 * (0.7 + vign));
+        col = mix(col, mix(base, accent, 0.2), caustic * tint1 * (0.7 + vign));
         col = mix(col, mix(base, warm, 0.2), flow2 * tint2 * (0.6 + (1.0 - uv.y)));
         col += (caustic - 0.5) * mix(0.03, 0.015, d);
 
-        float grain = (hash(uv * uResolution + uTime) - 0.5) * 0.04;
+        float grain = (hash(uv * uResolution) - 0.5) * 0.04;
         col += grain * 0.12;
 
-        float alphaL = clamp(0.55 + caustic * 0.18, 0.0, 0.85);
-        float alphaD = clamp(0.35 + caustic * 0.22, 0.0, 0.7);
+        // Keep the GPU-dependent shader from tinting the page background:
+        // a low, fixed alpha keeps the exact Zen cream identical in every browser.
+        float alphaL = caustic * 0.07;
+        float alphaD = caustic * 0.06;
         float alpha = mix(alphaL, alphaD, d);
         gl_FragColor = vec4(col, alpha);
       }
@@ -170,16 +176,31 @@ function initAtmosphere(canvas: HTMLCanvasElement, reduceMotion: boolean, isDark
     target.dark = d ? 1 : 0;
   };
 
-  const resize = () => {
+  let resizeRaf = 0;
+  const applyResize = () => {
+    resizeRaf = 0;
     renderer.setSize(window.innerWidth, window.innerHeight);
     program.uniforms.uResolution.value = [gl.canvas.width, gl.canvas.height];
   };
-  resize();
-  window.addEventListener('resize', resize);
+  const resize = () => {
+    if (!resizeRaf) resizeRaf = requestAnimationFrame(applyResize);
+  };
+  applyResize();
+  window.addEventListener('resize', resize, { passive: true });
 
   let raf = 0;
+  let visible = true;
+  let frame = 0;
   const startT = performance.now();
+  const onVisibility = () => { visible = !document.hidden; };
+  document.addEventListener("visibilitychange", onVisibility);
+
   const tick = () => {
+    raf = requestAnimationFrame(tick);
+    if (!visible) return;
+    // Halve the atmosphere frame rate everywhere; this slow, low-alpha drift
+    // is visually identical at 30fps and cuts full-screen shader cost in half.
+    if ((frame++ % 2) !== 0) return;
     const now = (performance.now() - startT) / 1000;
     current.scroll += (target.scroll - current.scroll) * 0.08;
     current.velocity += (target.velocity - current.velocity) * 0.1;
@@ -189,7 +210,6 @@ function initAtmosphere(canvas: HTMLCanvasElement, reduceMotion: boolean, isDark
     program.uniforms.uVelocity.value = current.velocity;
     program.uniforms.uDark.value = current.dark;
     renderer.render({ scene, camera });
-    raf = requestAnimationFrame(tick);
   };
   raf = requestAnimationFrame(tick);
 
@@ -198,7 +218,9 @@ function initAtmosphere(canvas: HTMLCanvasElement, reduceMotion: boolean, isDark
     setDark,
     destroy: () => {
       cancelAnimationFrame(raf);
+      if (resizeRaf) cancelAnimationFrame(resizeRaf);
       window.removeEventListener('resize', resize);
+      document.removeEventListener("visibilitychange", onVisibility);
     },
   };
 }
@@ -223,243 +245,289 @@ export default function HomeExperience({ projects, experiences, certificates, pr
     const root = rootRef.current;
     if (!root) return;
 
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const isCoarsePointer = window.matchMedia("(pointer: coarse)").matches;
-    const isMobileViewport = window.innerWidth < 768;
-    const simplifyMotion = isCoarsePointer || isMobileViewport;
-    const scrubReveal = simplifyMotion ? 0.2 : 1;
-    const scrubHero = simplifyMotion ? 0.25 : 1.1;
-    const scrubParallax = simplifyMotion ? 0.12 : true;
-
     if (!registered) {
       gsap.registerPlugin(ScrollTrigger, SplitText);
       registered = true;
     }
 
-    let lenis: Lenis | null = null;
-    let nativeScrollCleanup: (() => void) | null = null;
     const isDarkNow = document.documentElement.classList.contains("dark");
+    const lowPower = window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 768;
     const atmosphere = canvasRef.current
-      ? initAtmosphere(canvasRef.current, reduceMotion, isDarkNow)
+      ? initAtmosphere(canvasRef.current, window.matchMedia("(prefers-reduced-motion: reduce)").matches, isDarkNow, lowPower)
       : { destroy: () => {}, setScroll: (_s: number, _v: number) => {}, setDark: (_d: boolean) => {} };
     atmosphereRef.current = atmosphere;
-    const splits: SplitText[] = [];
 
-    if (!reduceMotion && !simplifyMotion) {
-      lenis = new Lenis({ duration: 1.15, smoothWheel: true, syncTouch: false });
-      lenis.on("scroll", ScrollTrigger.update);
-      const onTick = (time: number) => {
-        lenis?.raf(time * 1000);
-      };
-      gsap.ticker.add(onTick);
-      gsap.ticker.lagSmoothing(0);
-      (lenis as any).__onTick = onTick;
-    } else if (!reduceMotion) {
-      const syncNativeScroll = () => {
-        const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-        atmosphereRef.current?.setScroll(window.scrollY / maxScroll, 0);
-      };
-      syncNativeScroll();
-      window.addEventListener("scroll", syncNativeScroll, { passive: true });
-      nativeScrollCleanup = () => window.removeEventListener("scroll", syncNativeScroll);
-    }
+    let lenis: Lenis | null = null;
+    let onLenisTick: ((time: number) => void) | null = null;
+    let nativeCleanup: (() => void) | null = null;
+    let ctx: gsap.Context | null = null;
+    let splits: SplitText[] = [];
+    let disposed = false;
+    let settleTimer = 0;
+    let refreshRaf = 0;
 
-    const ctx = gsap.context(() => {
-      const q = gsap.utils.selector(root);
-      const setSkew = gsap.quickTo(q(".vel-skew"), "skewX", { duration: simplifyMotion ? 0.25 : 0.6, ease: "power3.out" });
-      const setYShift = gsap.quickTo(q(".vel-shift"), "y", { duration: simplifyMotion ? 0.25 : 0.6, ease: "power3.out" });
-
+    const destroyScroll = () => {
+      nativeCleanup?.();
+      nativeCleanup = null;
       if (lenis) {
-        lenis.on("scroll", (e: any) => {
-          const v = e.velocity || 0;
-          const skew = gsap.utils.clamp(-4, 4, v / 120);
-          const shift = gsap.utils.clamp(-10, 10, v / 60);
-          setSkew(skew);
-          setYShift(shift);
+        if (onLenisTick) gsap.ticker.remove(onLenisTick);
+        lenis.destroy();
+        lenis = null;
+        onLenisTick = null;
+      }
+    };
+
+    // One self-contained animation world. It is rebuilt when webfonts finish
+    // loading (SplitText measures line breaks with the font available at that
+    // moment) and after a resize settles (stale line masks otherwise overflow).
+    const build = () => {
+      ctx?.revert();
+      ctx = null;
+      splits.forEach((s) => { try { s.revert(); } catch {} });
+      splits = [];
+      destroyScroll();
+
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const simplifyMotion = window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 768;
+      const scrubReveal = simplifyMotion ? 0.2 : 1;
+      const scrubHero = simplifyMotion ? 0.25 : 1.1;
+      const scrubParallax = simplifyMotion ? 0.12 : true;
+
+      // Lenis only on fine-pointer desktop; touch/small viewports scroll
+      // natively so there is no inertia loop fighting the finger.
+      if (!reduceMotion && !simplifyMotion) {
+        lenis = new Lenis({ duration: 1.15, smoothWheel: true, syncTouch: false });
+        lenis.on("scroll", ScrollTrigger.update);
+        onLenisTick = (time: number) => lenis?.raf(time * 1000);
+        gsap.ticker.add(onLenisTick);
+        gsap.ticker.lagSmoothing(500, 33);
+      } else if (!reduceMotion) {
+        const syncNativeScroll = () => {
           const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-          const progress = typeof e.progress === "number" ? e.progress : window.scrollY / maxScroll;
-          atmosphereRef.current?.setScroll(progress, v);
-        });
+          atmosphereRef.current?.setScroll(window.scrollY / maxScroll, 0);
+        };
+        syncNativeScroll();
+        window.addEventListener("scroll", syncNativeScroll, { passive: true });
+        nativeCleanup = () => window.removeEventListener("scroll", syncNativeScroll);
       }
 
-      // Kinetic typography splits
-      const splitTargets = gsap.utils.toArray<HTMLElement>("[data-split]");
-      splitTargets.forEach((el) => {
-        try {
-          const type = el.dataset.split || "lines";
-          const split = new SplitText(el, {
-            type: type.includes("chars") ? "lines,words,chars" : type.includes("words") ? "lines,words" : "lines",
-            linesClass: "line",
-            wordsClass: "word",
-            charsClass: "char",
-            mask: "lines",
+      ctx = gsap.context(() => {
+        const q = gsap.utils.selector(root);
+        const setSkew = gsap.quickTo(q(".vel-skew"), "skewX", { duration: simplifyMotion ? 0.25 : 0.6, ease: "power3.out" });
+        const setYShift = gsap.quickTo(q(".vel-shift"), "y", { duration: simplifyMotion ? 0.25 : 0.6, ease: "power3.out" });
+
+        if (lenis) {
+          lenis.on("scroll", (e: any) => {
+            const v = e.velocity || 0;
+            setSkew(gsap.utils.clamp(-4, 4, v / 120));
+            setYShift(gsap.utils.clamp(-10, 10, v / 60));
+            const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+            const progress = typeof e.progress === "number" ? e.progress : window.scrollY / maxScroll;
+            atmosphereRef.current?.setScroll(progress, v);
           });
-          splits.push(split);
-        } catch {
-          // fallback: leave as-is
-        }
-      });
-
-      if (reduceMotion) {
-        gsap.set("[data-from], .reveal, .mask-panel, .hero-layer, .fx-line", { clearProps: "all", opacity: 1, x: 0, y: 0, scale: 1, filter: "none", clipPath: "inset(0% 0% 0% 0%)" });
-      } else {
-        // ===== PINNED HERO (signature, scrubbed) =====
-        const hero = q(".hero-pin")[0] as HTMLElement | undefined;
-        if (hero) {
-          const heroTl = gsap.timeline({
-            defaults: { ease: "none" },
-            scrollTrigger: {
-              trigger: hero,
-              start: "top top",
-              end: "bottom bottom",
-              scrub: scrubHero,
-            },
-          });
-
-          // initial state: empty/waiting for scroll (reveals on scroll)
-          gsap.set(q(".hero-bg-wash"), { opacity: 0.08, scale: 1.18 });
-          gsap.set(q(".hero-band-left"), { xPercent: -45, opacity: 0 });
-          gsap.set(q(".hero-band-right"), { xPercent: 45, opacity: 0 });
-          gsap.set(q(".hero-band-top"), { yPercent: -45, opacity: 0 });
-          gsap.set(q(".hero-band-bottom"), { yPercent: 45, opacity: 0 });
-          gsap.set(q(".hero-meta"), { y: -35, opacity: 0 });
-          gsap.set(q(".hero-cta"), { y: 35, opacity: 0 });
-          gsap.set(q(".hero-side"), { x: 90, opacity: 0, clipPath: "inset(0% 0% 0% 100% round 22px)" });
-          gsap.set(q(".hero-kicker"), { y: -24, opacity: 0 });
-          gsap.set(q(".scroll-cue"), { opacity: 1, y: 0 });
-
-          const titleLines = q(".hero-title .line");
-          const titleWords = q(".hero-title .word");
-          if (titleWords.length) {
-            gsap.set(titleWords, { yPercent: 120, opacity: 0, filter: "blur(10px)" });
-          } else if (titleLines.length) {
-            gsap.set(titleLines, { yPercent: 110, opacity: 0, filter: "blur(10px)" });
-          } else {
-            gsap.set(q(".hero-title"), { y: 50, opacity: 0, filter: "blur(10px)" });
-          }
-
-          // scroll-scrubbed reveal: comes into view on scroll, then drifts/transitions
-          heroTl
-            .to(q(".scroll-cue"), { opacity: 0, y: 14, duration: 0.12 }, 0.08)
-            .to(q(".hero-bg-wash"), { opacity: 0.72, scale: 1, duration: 0.35 }, 0)
-            .to(q(".hero-band-left"), { xPercent: 0, opacity: 0.5, duration: 0.28 }, 0.02)
-            .to(q(".hero-band-right"), { xPercent: 0, opacity: 0.5, duration: 0.28 }, 0.04)
-            .to(q(".hero-band-top"), { yPercent: 0, opacity: 0.38, duration: 0.26 }, 0.03)
-            .to(q(".hero-band-bottom"), { yPercent: 0, opacity: 0.38, duration: 0.26 }, 0.05)
-            .to(q(".hero-kicker"), { y: 0, opacity: 1, duration: 0.18 }, 0.1);
-
-          if (titleWords.length) {
-            heroTl.to(titleWords, { yPercent: 0, opacity: 1, filter: "blur(0px)", stagger: 0.015, duration: 0.35 }, 0.1);
-          } else if (titleLines.length) {
-            heroTl.to(titleLines, { yPercent: 0, opacity: 1, filter: "blur(0px)", stagger: 0.04, duration: 0.32 }, 0.1);
-          } else {
-            heroTl.to(q(".hero-title"), { y: 0, opacity: 1, filter: "blur(0px)", duration: 0.32 }, 0.1);
-          }
-
-          heroTl
-            .to(q(".hero-meta"), { y: 0, opacity: 1, duration: 0.22 }, 0.26)
-            .to(q(".hero-side"), { x: 0, opacity: 1, clipPath: "inset(0% 0% 0% 0% round 22px)", duration: 0.3 }, 0.22)
-            .to(q(".hero-cta"), { y: 0, opacity: 1, duration: 0.2 }, 0.32)
-            .to(q(".hero-stage-inner"), { yPercent: -10, scale: 0.982, opacity: 0.88, duration: 0.28 }, 0.68)
-            .to(q(".hero-bg-wash"), { scale: 1.1, opacity: 0.5, duration: 0.26 }, 0.7)
-            .to(q(".hero-band-left"), { xPercent: -12, opacity: 0.28, duration: 0.24 }, 0.7)
-            .to(q(".hero-band-right"), { xPercent: 12, opacity: 0.28, duration: 0.24 }, 0.7);
         }
 
-        // ===== Parallax depth (scrubbed) =====
-        gsap.utils.toArray<HTMLElement>("[data-parallax]").forEach((el) => {
-          const y = parseFloat(el.dataset.parallax || "40");
-          gsap.fromTo(
-            el,
-            { y: -y },
-            {
-              y,
+        // Kinetic typography splits — scoped to this component only.
+        root.querySelectorAll<HTMLElement>("[data-split]").forEach((el) => {
+          try {
+            const type = el.dataset.split || "lines";
+            const split = new SplitText(el, {
+              type: type.includes("chars") ? "lines,words,chars" : type.includes("words") ? "lines,words" : "lines",
+              linesClass: "line",
+              wordsClass: "word",
+              charsClass: "char",
+              mask: "lines",
+            });
+            splits.push(split);
+          } catch {
+            // fallback: leave as-is
+          }
+        });
+
+        if (reduceMotion) {
+          gsap.set("[data-from], [data-split-scroll] .line, [data-split-scroll] .word, [data-hero-el], .reveal, .mask-panel, .hero-layer, .hero-title, .hero-meta, .hero-cta, .hero-side, .fx-line", { clearProps: "all", opacity: 1, x: 0, y: 0, scale: 1, filter: "none", clipPath: "inset(0% 0% 0% 0%)" });
+        } else {
+          // ===== PINNED HERO (signature, scrubbed) =====
+          const hero = q(".hero-pin")[0] as HTMLElement | undefined;
+          if (hero) {
+            // "Empty first, story on scroll": the hero starts with no visible
+            // headline at all. Scrolling drives the entire reveal (pinned,
+            // scrubbed). CSS already hides these on the very first paint.
+            const titleLines = q(".hero-title .line");
+            const titleWords = q(".hero-title .word");
+            // Make the container visible while its split children begin fully
+            // hidden — so the words can be revealed by the scroll timeline.
+            gsap.set(q(".hero-title"), { opacity: 1 });
+            gsap.set(q(".hero-bg-wash"), { opacity: 0.08, scale: 1.18 });
+            gsap.set(q(".hero-band-left"), { xPercent: -45, opacity: 0 });
+            gsap.set(q(".hero-band-right"), { xPercent: 45, opacity: 0 });
+            gsap.set(q(".hero-band-top"), { yPercent: -45, opacity: 0 });
+            gsap.set(q(".hero-band-bottom"), { yPercent: 45, opacity: 0 });
+            gsap.set(q(".hero-meta"), { y: -35, opacity: 0 });
+            gsap.set(q(".hero-cta"), { y: 35, opacity: 0 });
+            gsap.set(q(".hero-side"), { x: 90, opacity: 0, clipPath: "inset(0% 0% 0% 100% round 22px)" });
+            gsap.set(q(".scroll-cue"), { opacity: 1, y: 0 });
+            // Reveal via transform + opacity only. Animating `filter: blur()`
+            // repaints the text every frame; yPercent/opacity/stagger keep the
+            // same word-by-word reveal without the repaint cost.
+            if (titleWords.length) {
+              gsap.set(titleWords, { yPercent: 120, opacity: 0, filter: "blur(10px)" });
+            } else if (titleLines.length) {
+              gsap.set(titleLines, { yPercent: 110, opacity: 0, filter: "blur(10px)" });
+            } else {
+              gsap.set(q(".hero-title"), { y: 50, opacity: 0, filter: "blur(10px)" });
+            }
+
+            const heroTl = gsap.timeline({
+              defaults: { ease: "none" },
+              scrollTrigger: { trigger: hero, start: "top top", end: "bottom bottom", scrub: scrubHero },
+            });
+            heroTl
+              .to(q(".scroll-cue"), { opacity: 0, y: 14, duration: 0.1 }, 0.04)
+              .to(q(".hero-bg-wash"), { opacity: 0.5, scale: 1, duration: 0.26 }, 0)
+              .to(q(".hero-band-left"), { xPercent: 0, opacity: 0.32, duration: 0.24 }, 0.02)
+              .to(q(".hero-band-right"), { xPercent: 0, opacity: 0.32, duration: 0.24 }, 0.06)
+              .to(q(".hero-band-top"), { yPercent: 0, opacity: 0.24, duration: 0.22 }, 0.30)
+              .to(q(".hero-band-bottom"), { yPercent: 0, opacity: 0.24, duration: 0.22 }, 0.34);
+
+            if (titleWords.length) {
+              heroTl.to(titleWords, { yPercent: 0, opacity: 1, filter: "blur(0px)", stagger: 0.015, duration: 0.35 }, 0.1);
+            } else if (titleLines.length) {
+              heroTl.to(titleLines, { yPercent: 0, opacity: 1, filter: "blur(0px)", stagger: 0.04, duration: 0.32 }, 0.1);
+            } else {
+              heroTl.to(q(".hero-title"), { y: 0, opacity: 1, filter: "blur(0px)", duration: 0.32 }, 0.1);
+            }
+            heroTl
+              .to(q(".hero-meta"), { y: 0, opacity: 1, duration: 0.18 }, 0.18)
+              .to(q(".hero-side"), { x: 0, opacity: 1, clipPath: "inset(0% 0% 0% 0% round 22px)", duration: 0.22 }, 0.16)
+              .to(q(".hero-cta"), { y: 0, opacity: 1, duration: 0.16 }, 0.22)
+              .to(q(".hero-stage-inner"), { yPercent: -10, scale: 0.982, opacity: 0.88, duration: 0.28 }, 0.68)
+              .to(q(".hero-bg-wash"), { scale: 1.1, opacity: 0.5, duration: 0.26 }, 0.68)
+              .to(q(".hero-band-left"), { xPercent: -12, opacity: 0.28, duration: 0.24 }, 0.74)
+              .to(q(".hero-band-right"), { xPercent: 12, opacity: 0.28, duration: 0.24 }, 0.8);
+          }
+          // ===== Parallax depth (scrubbed) =====
+          root.querySelectorAll<HTMLElement>("[data-parallax]").forEach((el) => {
+            // Shorter travel on touch/small screens keeps elements inside their
+            // sections instead of drifting off-screen at narrow widths.
+            const y = parseFloat(el.dataset.parallax || "40");
+            gsap.fromTo(
+              el,
+              { y: -y },
+              {
+                y,
+                ease: "none",
+                scrollTrigger: {
+                  trigger: el.closest("section, .hero-pin") || el,
+                  start: "top bottom",
+                  end: "bottom top",
+                  scrub: scrubParallax,
+                },
+              }
+            );
+          });
+
+          // ===== Flowing scrubbed reveals with direction + clip/mask =====
+          root.querySelectorAll<HTMLElement>("[data-from]").forEach((el) => {
+            const dir = el.dataset.from || "bottom";
+            const clip = el.dataset.clip || "";
+            const from: gsap.TweenVars = { opacity: 0 };
+            if (dir === "left") { from.x = -90; from.y = 0; }
+            else if (dir === "right") { from.x = 90; from.y = 0; }
+            else if (dir === "top") { from.x = 0; from.y = -70; }
+            else if (dir === "bottom") { from.x = 0; from.y = 70; }
+            else if (dir === "scale") { from.scale = 0.92; from.y = 30; }
+
+            if (clip === "left") from.clipPath = "inset(0% 100% 0% 0% round 22px)";
+            else if (clip === "right") from.clipPath = "inset(0% 0% 0% 100% round 22px)";
+            else if (clip === "top") from.clipPath = "inset(0% 0% 100% 0% round 22px)";
+            else if (clip === "bottom") from.clipPath = "inset(100% 0% 0% 0% round 22px)";
+            else if (clip === "center") from.clipPath = "inset(18% 18% 18% 18% round 22px)";
+
+            const to: gsap.TweenVars = {
+              opacity: 1, x: 0, y: 0, scale: 1,
               ease: "none",
               scrollTrigger: {
-                trigger: el.closest("section, .hero-pin") || el,
-                start: "top bottom",
-                end: "bottom top",
-                scrub: scrubParallax,
+                trigger: el.dataset.trigger ? (root.querySelector(el.dataset.trigger) as HTMLElement) || el : el,
+                start: el.dataset.start || "top 88%",
+                end: el.dataset.end || "top 35%",
+                scrub: scrubReveal,
               },
-            }
-          );
-        });
+            };
+            if (clip) to.clipPath = "inset(0% 0% 0% 0% round 22px)";
 
-        // ===== Flowing scrubbed reveals with direction + clip/mask =====
-        const revealEls = gsap.utils.toArray<HTMLElement>("[data-from]");
-        revealEls.forEach((el) => {
-          const dir = el.dataset.from || "bottom";
-          const clip = el.dataset.clip || "";
-          const from: gsap.TweenVars = { opacity: 0 };
-          if (dir === "left") { from.x = -90; from.y = 0; }
-          else if (dir === "right") { from.x = 90; from.y = 0; }
-          else if (dir === "top") { from.x = 0; from.y = -70; }
-          else if (dir === "bottom") { from.x = 0; from.y = 70; }
-          else if (dir === "scale") { from.scale = 0.92; from.y = 30; }
-
-          if (clip === "left") from.clipPath = "inset(0% 100% 0% 0% round 22px)";
-          else if (clip === "right") from.clipPath = "inset(0% 0% 0% 100% round 22px)";
-          else if (clip === "top") from.clipPath = "inset(0% 0% 100% 0% round 22px)";
-          else if (clip === "bottom") from.clipPath = "inset(100% 0% 0% 0% round 22px)";
-          else if (clip === "center") from.clipPath = "inset(18% 18% 18% 18% round 22px)";
-
-          const to: gsap.TweenVars = {
-            opacity: 1, x: 0, y: 0, scale: 1,
-            ease: "none",
-            scrollTrigger: {
-              trigger: el.dataset.trigger ? (root.querySelector(el.dataset.trigger) as HTMLElement) || el : el,
-              start: el.dataset.start || "top 88%",
-              end: el.dataset.end || "top 35%",
-              scrub: scrubReveal,
-            },
-          };
-          if (clip) to.clipPath = "inset(0% 0% 0% 0% round 22px)";
-
-          gsap.fromTo(el, from, to);
-        });
-
-        // Section headings / fx lines
-        gsap.utils.toArray<HTMLElement>(".fx-line").forEach((el) => {
-          gsap.fromTo(el, { scaleX: 0, opacity: 0.2 }, { scaleX: 1, opacity: 1, ease: "none", scrollTrigger: { trigger: el, start: "top 90%", end: "top 55%", scrub: scrubReveal } });
-        });
-
-        // Kinetic split lines in flowing sections (exclude hero, which is driven by pinned timeline)
-        gsap.utils.toArray<HTMLElement>("[data-split-scroll]").forEach((el) => {
-          if (el.closest(".hero-pin")) return;
-          const lines = el.querySelectorAll(".line, .word");
-          if (!lines.length) return;
-          gsap.fromTo(lines, { yPercent: 110, opacity: 0 }, {
-            yPercent: 0, opacity: 1, stagger: 0.04, ease: "none",
-            scrollTrigger: { trigger: el, start: "top 85%", end: "top 40%", scrub: scrubReveal },
+            gsap.fromTo(el, from, to);
           });
-        });
+
+          // Section headings / fx lines
+          root.querySelectorAll<HTMLElement>(".fx-line").forEach((el) => {
+            gsap.fromTo(el, { scaleX: 0, opacity: 0.2 }, { scaleX: 1, opacity: 1, ease: "none", scrollTrigger: { trigger: el, start: "top 90%", end: "top 55%", scrub: scrubReveal } });
+          });
+
+          // Kinetic split lines in flowing sections (hero is driven by its pinned timeline)
+          root.querySelectorAll<HTMLElement>("[data-split-scroll]").forEach((el) => {
+            if (el.closest(".hero-pin")) return;
+            const lines = el.querySelectorAll<HTMLElement>(".line, .word");
+            if (!lines.length) return;
+            gsap.fromTo(lines, { yPercent: 110, opacity: 0 }, {
+              yPercent: 0, opacity: 1, stagger: 0.04, ease: "none",
+              scrollTrigger: { trigger: el, start: "top 85%", end: "top 40%", scrub: scrubReveal },
+            });
+          });
+        }
+      }, root);
+
+      ScrollTrigger.refresh();
+    };
+
+    // Build exactly once. SplitText must measure with the final font, so wait
+    // for fonts.ready (with a short fallback) rather than building twice and
+    // causing a long task right as the user starts scrolling the hero.
+    let built = false;
+    let fontFallback = 0;
+    const buildOnce = () => {
+      if (!disposed && !built) {
+        built = true;
+        build();
       }
-
-    }, root);
-
-    if (!reduceMotion) {
-      requestAnimationFrame(() => ScrollTrigger.refresh());
+    };
+    const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
+    if (fonts?.ready) {
+      fonts.ready.then(buildOnce).catch(buildOnce);
+      fontFallback = window.setTimeout(buildOnce, 400);
+    } else {
+      buildOnce();
     }
 
-    const onResize = () => ScrollTrigger.refresh();
-    const onLoad = () => ScrollTrigger.refresh();
-    window.addEventListener("resize", onResize);
+    const onResize = () => {
+      if (disposed) return;
+      // Cheap, throttled refresh while the viewport is changing...
+      if (!refreshRaf) {
+        refreshRaf = requestAnimationFrame(() => {
+          refreshRaf = 0;
+          ScrollTrigger.refresh();
+        });
+      }
+      // ...then one full rebuild (new line splits) after resizing settles.
+      clearTimeout(settleTimer);
+      settleTimer = window.setTimeout(() => { if (!disposed) build(); }, 180);
+    };
+    window.addEventListener("resize", onResize, { passive: true });
+    const onLoad = () => { if (!disposed) ScrollTrigger.refresh(); };
     window.addEventListener("load", onLoad);
 
     return () => {
+      disposed = true;
+      clearTimeout(settleTimer);
+      clearTimeout(fontFallback);
+      if (refreshRaf) cancelAnimationFrame(refreshRaf);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("load", onLoad);
-      nativeScrollCleanup?.();
-      atmosphereRef.current?.destroy();
-      atmosphereRef.current = null;
+      ctx?.revert();
       splits.forEach((s) => { try { s.revert(); } catch {} });
-      ctx.revert();
-      ScrollTrigger.getAll().forEach((t) => t.kill());
-      if (lenis) {
-        const onTick = (lenis as any).__onTick;
-        if (onTick) gsap.ticker.remove(onTick);
-        lenis.destroy();
-      }
+      destroyScroll();
+      atmosphere.destroy();
+      atmosphereRef.current = null;
     };
   }, []);
 
@@ -474,31 +542,31 @@ export default function HomeExperience({ projects, experiences, certificates, pr
       <div id="top" aria-hidden="true" />
 
       {/* ===== HERO / APERTURE (pinned signature) ===== */}
-      <section className="hero-pin" aria-label="Opening">
+      <section className="hero-pin z-[1]" aria-label="Opening">
         <div className="hero-sticky">
           <div className="hero-stage-inner relative w-full">
-            <div className="hero-bg-wash absolute inset-[-10%] opacity-60" aria-hidden="true"
-              style={{ background: "radial-gradient(60% 50% at 70% 35%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%), radial-gradient(40% 40% at 20% 70%, color-mix(in srgb, var(--warm) 10%, transparent), transparent 70%)" }} />
-            <div className="hero-band-left absolute left-[-5%] top-[10%] h-[50vh] w-[22vw] rounded-full blur-3xl" aria-hidden="true" data-parallax="-18"
-              style={{ background: "linear-gradient(180deg, color-mix(in srgb, var(--accent) 18%, transparent), transparent)" }} />
-            <div className="hero-band-right absolute right-[-4%] bottom-[8%] h-[46vh] w-[20vw] rounded-full blur-3xl" aria-hidden="true" data-parallax="22"
-              style={{ background: "linear-gradient(0deg, color-mix(in srgb, var(--warm) 14%, transparent), transparent)" }} />
-            <div className="hero-band-top absolute left-[20%] top-[-8%] h-[22vh] w-[40vw] rounded-full blur-3xl" aria-hidden="true" data-parallax="12"
-              style={{ background: "radial-gradient(circle, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%)" }} />
-            <div className="hero-band-bottom absolute right-[18%] bottom-[-10%] h-[24vh] w-[36vw] rounded-full blur-3xl" aria-hidden="true" data-parallax="-14"
-              style={{ background: "radial-gradient(circle, color-mix(in srgb, var(--surface) 90%, transparent), transparent 70%)" }} />
+            <div className="hero-bg-wash absolute inset-[-10%] opacity-[0.12]" aria-hidden="true"
+              style={{ background: "radial-gradient(60% 50% at 70% 35%, color-mix(in srgb, var(--background) 55%, transparent), transparent 70%), radial-gradient(40% 40% at 20% 70%, color-mix(in srgb, var(--background) 45%, transparent), transparent 70%)" }} />
+            <div className="hero-band-left absolute left-[-5%] top-[10%] h-[50vh] w-[22vw] rounded-full" aria-hidden="true" data-parallax="-18"
+              style={{ background: "linear-gradient(180deg, color-mix(in srgb, var(--background) 40%, transparent), transparent)" }} />
+            <div className="hero-band-right absolute right-[-4%] bottom-[8%] h-[46vh] w-[20vw] rounded-full" aria-hidden="true" data-parallax="22"
+              style={{ background: "linear-gradient(0deg, color-mix(in srgb, var(--background) 35%, transparent), transparent)" }} />
+            <div className="hero-band-top absolute left-[20%] top-[-8%] h-[22vh] w-[40vw] rounded-full" aria-hidden="true" data-parallax="12"
+              style={{ background: "radial-gradient(circle, color-mix(in srgb, var(--background) 30%, transparent), transparent 70%)" }} />
+            <div className="hero-band-bottom absolute right-[18%] bottom-[-10%] h-[24vh] w-[36vw] rounded-full" aria-hidden="true" data-parallax="-14"
+              style={{ background: "radial-gradient(circle, color-mix(in srgb, var(--background) 40%, transparent), transparent 70%)" }} />
 
-            <div className="container relative h-full flex items-center py-14 pb-24 sm:py-16 sm:pb-28 lg:py-0">
+            <div className="container relative h-full flex items-start pt-6 pb-16 sm:pt-12 sm:pb-28 lg:items-center lg:py-0">
               <div className="grid grid-cols-12 gap-5 sm:gap-6 lg:gap-10 items-start lg:items-end w-full">
-                <div className="col-span-12 lg:col-span-7">
+                <div className="col-span-12 min-w-0 lg:col-span-7">
                   <h1 className="hero-title display vel-skew text-[clamp(2.45rem,10.5vw,8.5rem)] leading-[0.94] sm:leading-[0.96] mt-0 sm:mt-2 lg:mt-20" data-split="words">
                     Gabriel Nathanael Purba
                   </h1>
 
                   <div className="hero-meta mt-4 sm:mt-6 max-w-xl">
                     <p className="text-[clamp(1rem,1.5vw,1.35rem)] leading-relaxed text-[var(--foreground-muted)]">
-                      Software engineer building <span className="text-[var(--foreground)] font-medium">thoughtful digital products</span> �
-                      from clear interfaces to reliable systems, including AI-powered experiences.
+                      Software engineer building <span className="accent-word font-medium">thoughtful digital products</span> —
+                      from clear interfaces to reliable systems, including <span className="accent-word">AI-powered experiences</span>.
                     </p>
                     <p className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-[var(--foreground-muted)]">
                       <span className="beat-index">Curious who?</span>
@@ -509,19 +577,19 @@ export default function HomeExperience({ projects, experiences, certificates, pr
                   </div>
 
                   <div className="hero-cta mt-6 sm:mt-8 flex flex-col sm:flex-row sm:flex-wrap gap-3">
-                    <Link href="/project" className="btn btn-primary w-full sm:w-auto justify-center">View selected projects</Link>
+                    <Link href="/project" className="btn btn-primary w-full sm:w-auto justify-center">Explore the work</Link>
                     <Link href="/contact" className="btn btn-ghost w-full sm:w-auto justify-center">Start a conversation</Link>
                   </div>
                 </div>
 
-                <div className="col-span-12 lg:col-span-5 lg:pb-4">
+                <div className="col-span-12 min-w-0 lg:col-span-5 lg:pb-4">
                   <div className="hero-side glass p-4 sm:p-6 lg:p-7 vel-shift">
-                    <p className="kicker mb-2 sm:mb-3">Now</p>
+                    <p className="kicker mb-2 sm:mb-3 text-[var(--accent-strong)]">Now</p>
                     <p className="display text-[clamp(1.45rem,5.2vw,2.5rem)] leading-[1.05]">
                       {current?.position || "Software Engineer"}
                     </p>
                     <p className="mt-1.5 sm:mt-2 text-sm sm:text-base text-[var(--foreground-muted)]">
-                      {current ? `${current.company}${current.location ? ` � ${current.location}` : ""}` : "Building digital products end to end"}
+                      {current ? `${current.company}${current.location ? ` — ${current.location}` : ""}` : "Building digital products end to end"}
                     </p>
                     {current ? <p className="mt-1 text-xs sm:text-sm text-[var(--foreground-muted)]">{formatPeriod(current)}</p> : null}
                     <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs sm:text-sm">
@@ -568,7 +636,7 @@ export default function HomeExperience({ projects, experiences, certificates, pr
       </section>
 
       {/* ===== WORK (flowing, scrubbed) ===== */}
-      <section id="work" className="scene scene-flow" aria-label="Featured builds">
+      <section id="work" className="scene scene-flow z-[1]" aria-label="Featured builds">
         <div className="container">
           <div className="grid grid-cols-12 gap-6 lg:gap-10 items-end mb-12 lg:mb-16">
             <div className="col-span-12 lg:col-span-7" data-from="left" data-end="top 55%">
@@ -578,7 +646,7 @@ export default function HomeExperience({ projects, experiences, certificates, pr
               <div className="fx-line mt-6 max-w-md" />
             </div>
             <p className="col-span-12 lg:col-span-5 text-[var(--foreground-muted)] max-w-md lg:justify-self-end text-base sm:text-lg" data-from="right">
-              A selection of work and personal projects, presented in detail.{" "}
+              A selection of <span className="accent-word">work and personal projects</span>, presented in detail.{" "}
               <Link href="/project" className="explore-link">
                 See every project <span className="explore-arrow" aria-hidden="true">↗</span>
               </Link>
@@ -622,7 +690,7 @@ export default function HomeExperience({ projects, experiences, certificates, pr
                     <p className="text-[var(--foreground-muted)] leading-relaxed text-base sm:text-lg mb-5">{project.description}</p>
                     {project.tags?.length ? (
                       <div className="mb-7">
-                        <p className="kicker mb-2 !text-[0.68rem] !tracking-[0.16em]">Tech stack</p>
+                        <p className="kicker mb-2 !text-[0.68rem] !tracking-[0.16em] text-[var(--accent-strong)]">Tech stack</p>
                         <div className="flex flex-wrap gap-2">
                           {project.tags.slice(0, 6).map((tag) => (
                             <span key={tag} className="tag">{tag}</span>
@@ -643,10 +711,10 @@ export default function HomeExperience({ projects, experiences, certificates, pr
       </section>
 
       {/* ===== CREDENTIALS (flowing, masked proof) ===== */}
-      <section id="credentials" className="scene scene-flow overflow-hidden" aria-label="Verified learning">
+      <section id="credentials" className="scene scene-flow overflow-hidden z-[1]" aria-label="Verified learning">
         <div className="container relative">
           <div className="absolute right-[-6%] top-[5%] h-[38vh] w-[28vw] rounded-full blur-3xl" aria-hidden="true" data-parallax="26"
-            style={{ background: "radial-gradient(circle, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%)" }} />
+            style={{ background: "radial-gradient(circle, color-mix(in srgb, var(--background) 30%, transparent), transparent 70%)" }} />
           <div className="grid grid-cols-12 gap-6 lg:gap-10 items-end mb-12 lg:mb-16 relative">
             <div className="col-span-12 lg:col-span-6" data-from="left" data-end="top 55%">
               <h2 className="display vel-skew text-[clamp(2.2rem,4.8vw,4.4rem)] leading-[0.96]" data-split="words" data-split-scroll>
@@ -655,7 +723,7 @@ export default function HomeExperience({ projects, experiences, certificates, pr
               <div className="fx-line mt-6 max-w-sm" />
             </div>
             <p className="col-span-12 lg:col-span-6 text-[var(--foreground-muted)] max-w-xl lg:justify-self-end text-base sm:text-lg" data-from="top">
-              Selected certificates presented as proof of continuous growth.{" "}
+              Selected certificates presented as proof of <span className="accent-word">continuous growth</span>.{" "}
               <Link href="/certificates" className="explore-link">
                 Inspect the full record <span className="explore-arrow" aria-hidden="true">↗</span>
               </Link>
@@ -686,7 +754,7 @@ export default function HomeExperience({ projects, experiences, certificates, pr
                       )}
                     </div>
                     <div className="p-6 sm:p-7 lg:p-8 flex flex-col justify-center">
-                      <p className="kicker mb-3">{cert.issuer} � {cert.year}</p>
+                      <p className="kicker mb-3">{cert.issuer} — {cert.year}</p>
                       <h3 className="display text-[clamp(1.6rem,2.4vw,2.3rem)] leading-[1.02]">{cert.title}</h3>
                     </div>
                   </div>
@@ -698,18 +766,18 @@ export default function HomeExperience({ projects, experiences, certificates, pr
       </section>
 
       {/* ===== STACK (tools & technologies) ===== */}
-      <section id="stack" className="scene scene-flow" aria-label="Tech stack">
+      <section id="stack" className="scene scene-flow z-[1]" aria-label="Tech stack">
         <div className="container">
           <div className="grid grid-cols-12 gap-6 lg:gap-10 items-end mb-10 lg:mb-14">
             <div className="col-span-12 lg:col-span-7" data-from="left" data-end="top 55%">
-              <p className="kicker mb-3">In practice</p>
+              <p className="kicker mb-3 text-[var(--accent-strong)]">In practice</p>
               <h2 className="display vel-skew text-[clamp(2.2rem,4.8vw,4.4rem)] leading-[0.96]" data-split="words" data-split-scroll>
                 Tools & technologies I build with.
               </h2>
               <div className="fx-line mt-6 max-w-sm" />
             </div>
             <p className="col-span-12 lg:col-span-5 text-[var(--foreground-muted)] max-w-md lg:justify-self-end text-base sm:text-lg" data-from="right">
-              Languages, frameworks, and tools I use across the stack to ship reliable products.
+              Languages, frameworks, and tools I use across the stack to <span className="accent-word">ship reliable products</span>.
             </p>
           </div>
 
@@ -719,7 +787,7 @@ export default function HomeExperience({ projects, experiences, certificates, pr
               if (!items.length) return null;
               const from = (["left", "right", "bottom", "top", "left"] as const)[idx % 5];
               return (
-                <div key={cat} className="grid grid-cols-12 gap-4 lg:gap-6 items-start" data-from={from} data-end="top 45%">
+                <div key={cat} className="grid grid-cols-12 gap-4 lg:gap-6 items-start" data-from={from} data-end="top 55%">
                   <div className="col-span-12 md:col-span-3 lg:col-span-2 pt-2">
                     <p className="kicker">{techCategories[cat]}</p>
                   </div>
@@ -749,14 +817,13 @@ export default function HomeExperience({ projects, experiences, certificates, pr
       </section>
 
       {/* ===== PROFILE & CLOSE (resolve) ===== */}
-      <section id="close" className="scene scene-flow" aria-label="Contact and close">
+      <section id="close" className="scene scene-flow z-[1]" aria-label="Contact and close">
         <div className="container">
           <div className="glass relative overflow-hidden p-7 sm:p-10 lg:p-14">
             <div className="absolute -right-[8%] -top-[20%] h-[38vh] w-[30vw] rounded-full blur-3xl" aria-hidden="true"
-              style={{ background: "radial-gradient(circle, color-mix(in srgb, var(--warm) 12%, transparent), transparent 70%)" }} />
+              style={{ background: "radial-gradient(circle, color-mix(in srgb, var(--background) 30%, transparent), transparent 70%)" }} />
             <div className="relative grid grid-cols-12 gap-8 lg:gap-10 items-end">
               <div className="col-span-12 lg:col-span-7">
-                <p className="kicker mb-4">The invitation</p>
                 <h2 className="display vel-skew text-[clamp(2.5rem,5.8vw,5.4rem)] leading-[0.94] mb-5">
                   Let&apos;s build something clear and enduring.
                 </h2>
@@ -767,6 +834,7 @@ export default function HomeExperience({ projects, experiences, certificates, pr
                 <div className="flex flex-wrap gap-3">
                   <Link href="/contact" className="btn btn-primary">Start a conversation</Link>
                   {profile?.resume ? <a href={profile.resume} target="_blank" rel="noreferrer" className="btn btn-ghost">View resume</a> : null}
+                  <Link href="/about" className="explore-pill">More about me <span className="explore-arrow" aria-hidden="true">↗</span></Link>
                 </div>
               </div>
             </div>

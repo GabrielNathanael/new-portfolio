@@ -22,8 +22,14 @@ export const metadata: Metadata = {
 
 export default async function CertificatesPage() {
   const certificates = await getCertificates();
+  // Highlighted credentials first (by sort order, then newest), then the rest
+  // by newest. The leading items drive the large scenes; no UI label marks
+  // them as "featured".
   const sorted = [...certificates].sort((a, b) => {
-    if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
+    if (!!a.highlight !== !!b.highlight) return a.highlight ? -1 : 1;
+    if (a.highlight && b.highlight && a.sortOrder !== b.sortOrder) {
+      return a.sortOrder - b.sortOrder;
+    }
     return Number(b.year) - Number(a.year);
   });
   return <CertificatesPageClient certificates={sorted} />;

@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
+import { usePrefersReducedMotion } from "@/components/motion/usePrefersReducedMotion";
 import Image from "next/image";
-import Link from "next/link";
+import { gsap } from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { PageFlowFooter } from "@/components/layout/PageFlowFooter";
 import { AtmosphereCanvas } from "@/components/motion/AtmosphereCanvas";
 import {
@@ -24,7 +26,7 @@ export function CertificatesPageClient({ certificates }: Props) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const lastFocusedRef = useRef<HTMLElement | null>(null);
   const [activeCert, setActiveCert] = useState<Certificate | null>(null);
-  const reduceMotion = useReducedMotion() ?? false;
+  const reduceMotion = usePrefersReducedMotion() ?? false;
 
   const { proof, ledger } = useMemo(() => {
     const highlighted = certificates.filter((c) => c.highlight);
@@ -52,7 +54,7 @@ export function CertificatesPageClient({ certificates }: Props) {
   }, [ledger]);
 
   const setupHero = useCallback((api: StoryMotionApi) => {
-    const { gsap, q, reduce, simplify } = api;
+    const { gsap, q, reduce } = api;
     if (reduce) return;
 
     // Readable on load: a short, non-scrubbed entrance — never hidden by scroll.
@@ -107,28 +109,106 @@ export function CertificatesPageClient({ certificates }: Props) {
         );
     });
 
-    // The long record is two slides: scrolling moves horizontally to the next.
-    const slider = q(".record-slider")[0] as HTMLElement | undefined;
-    const track = q(".record-slider-track")[0] as HTMLElement | undefined;
-    const progress = q(".record-slider-progress span")[0] as HTMLElement | undefined;
-    if (slider && track) {
-      const slideTl = gsap.timeline({
-        scrollTrigger: {
-          trigger: slider,
-          start: "top top",
-          end: "+=100%",
-          scrub: simplify ? 0.2 : 0.8,
-          pin: true,
-          anticipatePin: 1,
-          invalidateOnRefresh: true,
-        },
-      });
-      slideTl.to(track, { xPercent: -50, ease: "none" }, 0);
-      if (progress) slideTl.fromTo(progress, { scaleX: 0 }, { scaleX: 1, ease: "none" }, 0);
-    }
+    // NOTE: the ledger slider is set up in its own guarded effect below so the
+    // pin can be disabled (native, fully scrollable fallback) whenever the two
+    // slides would not fit the pinned viewport.
   }, []);
 
   useStoryMotion(rootRef, setupHero);
+
+  /**
+   * The certificate ledger is two scroll-driven slides: on any desktop
+   * viewport (at least 900x600) we PIN and scrub xPercent -50 so the horizontal
+   * movement is always present. Row density is handled in CSS (compacted at
+   * narrow/short desktop sizes), so we never fall back to a static column just
+   * because the content is tall. Mobile and reduced motion keep the stacked,
+   * fully scrollable static fallback so no certificate or image is clipped.
+   */
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const section = root.querySelector<HTMLElement>(".record-slider");
+    const viewport = section?.querySelector<HTMLElement>(".record-slider-viewport");
+    const track = section?.querySelector<HTMLElement>(".record-slider-track");
+    const progress = section?.querySelector<HTMLElement>(".record-slider-progress span");
+    if (!section || !viewport || !track) return;
+
+    gsap.registerPlugin(ScrollTrigger);
+    let mm: ReturnType<typeof gsap.matchMedia> | null = null;
+    let cancelled = false;
+    const forceNative = !!reduceMotion;
+
+    const setMode = (mode: "pin" | "native") => {
+      section.classList.toggle("record-slider-native", mode === "native");
+      section.classList.toggle("record-slider-static", false);
+    };
+
+    const setup = () => {
+      if (cancelled) return;
+      mm?.revert();
+      mm = gsap.matchMedia();
+
+      mm.add("(min-width: 900px) and (min-height: 600px) and (pointer: fine)", () => {
+        if (forceNative) {
+          setMode("native");
+          return () => section.classList.remove("record-slider-native");
+        }
+        setMode("pin");
+        const scrub = window.matchMedia("(pointer: coarse)").matches ? 0.55 : 0.8;
+        const tl = gsap.timeline({
+          scrollTrigger: {
+            trigger: section,
+            start: "top top",
+            end: "+=100%",
+            scrub,
+            pin: true,
+            anticipatePin: 1,
+            invalidateOnRefresh: true,
+          },
+        });
+        tl.to(track, { xPercent: -50, ease: "none" }, 0);
+        if (progress) tl.fromTo(progress, { scaleX: 0 }, { scaleX: 1, ease: "none" }, 0);
+
+        return () => {
+          gsap.set(track, { clearProps: "transform" });
+          if (progress) gsap.set(progress, { clearProps: "transform" });
+        };
+      });
+
+      mm.add("(max-width: 899px), (max-height: 599px), (pointer: coarse)", () => {
+        setMode("native");
+        const updateProgress = () => {
+          if (!progress) return;
+          const max = viewport.scrollWidth - viewport.clientWidth;
+          gsap.set(progress, { scaleX: max > 0 ? viewport.scrollLeft / max : 0 });
+        };
+        viewport.addEventListener("scroll", updateProgress, { passive: true });
+        updateProgress();
+        return () => {
+          viewport.removeEventListener("scroll", updateProgress);
+          section.classList.remove("record-slider-native");
+          if (progress) gsap.set(progress, { clearProps: "transform" });
+        };
+      });
+    };
+
+    // Set up immediately so the pin exists on first paint; a later font-ready
+    // refresh just re-measures with the final metrics (never a race where no
+    // slider was ever created).
+    setup();
+    if (typeof document !== "undefined" && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (!cancelled) ScrollTrigger.refresh();
+      });
+    }
+
+    return () => {
+      cancelled = true;
+      mm?.revert();
+      mm = null;
+      section.classList.remove("record-slider-static", "record-slider-native");
+    };
+  }, [reduceMotion]);
 
   // Image viewer: scroll-lock, Escape, focus trap and focus restoration.
   useEffect(() => {
@@ -213,20 +293,20 @@ export function CertificatesPageClient({ certificates }: Props) {
                     data-hero-el
                     className="col-span-12 md:col-span-7 text-base sm:text-lg leading-relaxed text-[var(--foreground-muted)]"
                   >
-                    Certificates from courses and hands-on learning.
+                    Certificates from courses and <span className="accent-word">hands-on learning</span>.
                   </p>
                   <div
                     data-hero-el
                     className="col-span-12 md:col-span-5 flex flex-wrap items-end gap-x-10 gap-y-5 md:justify-end"
                   >
                     <div>
-                      <p className="text-label text-[var(--foreground-faint)] mb-1.5">Certificates</p>
+                      <p className="text-label text-[var(--accent-strong)] mb-1.5">Certificates</p>
                       <p className="display text-[clamp(1.6rem,3vw,2.4rem)] leading-none">
                         {certificates.length}
                       </p>
                     </div>
                     <div>
-                      <p className="text-label text-[var(--foreground-faint)] mb-1.5">Issuers</p>
+                      <p className="text-label text-[var(--accent-strong)] mb-1.5">Issuers</p>
                       <p className="display text-[clamp(1.6rem,3vw,2.4rem)] leading-none">
                         {issuers.length}
                       </p>
@@ -240,7 +320,7 @@ export function CertificatesPageClient({ certificates }: Props) {
           {certificates.length > 0 ? (
             <>
               {/* ===== FEATURED — alternating left/right with entrance animation ===== */}
-              <section className="pb-8 sm:pb-12" aria-label="Featured certificates">
+              <section className="pb-8 sm:pb-12" aria-label="Credentials">
                 {proof.map((cert, index) => {
                   const reverse = index % 2 === 1;
                   return (
@@ -309,18 +389,18 @@ export function CertificatesPageClient({ certificates }: Props) {
 
               {ledger.length > 0 && (
                 <section
-                  className={`record-slider${reduceMotion ? " record-slider-static" : ""}`}
-                  aria-label="More certificates"
+                  className="record-slider"
+                  aria-label="The full record"
                 >
                   <div className="record-slider-stage">
                     <div className="container w-full">
-                      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border)] pb-4 mb-5">
+                      <div data-record-head className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border)] pb-4 mb-5">
                         <h2
                           data-split="words"
                           data-split-scroll
                           className="display text-[clamp(2rem,4vw,3.2rem)] leading-[1] tracking-[-0.02em]"
                         >
-                          More certificates
+                          The full record
                         </h2>
                         <p className="text-label text-[var(--foreground-faint)]">
                           {ledger.length} certificates
@@ -344,11 +424,11 @@ export function CertificatesPageClient({ certificates }: Props) {
                                       alt=""
                                       fill
                                       className="object-contain"
-                                      sizes="(max-width: 768px) 20vw, 12vw"
+                                      sizes="(max-width: 639px) 96px, 168px"
                                     />
                                   </span>
                                   <span className="record-row-main">
-                                    <span className="record-row-title">{cert.title}</span>
+                                    <span className="record-row-title line-clamp-2 break-words">{cert.title}</span>
                                     <span className="record-row-meta">{cert.issuer}</span>
                                   </span>
                                   <span className="flex items-center gap-4">
@@ -361,7 +441,8 @@ export function CertificatesPageClient({ certificates }: Props) {
                           ))}
                         </div>
                       </div>
-                      <div className="record-slider-progress" aria-hidden="true"><span /></div>
+                      <div data-record-progress className="record-slider-progress" aria-hidden="true"><span /></div>
+            <p className="record-swipe-hint" aria-hidden="true">Swipe for more →</p>
                     </div>
                   </div>
                 </section>
@@ -378,7 +459,7 @@ export function CertificatesPageClient({ certificates }: Props) {
       {activeCert ? (
         <motion.div
           key="certificate-viewer"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6"
           initial={reduceMotion ? { opacity: 1 } : { opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: reduceMotion ? 0 : 0.25 }}
@@ -403,9 +484,9 @@ export function CertificatesPageClient({ certificates }: Props) {
             animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
             transition={{ duration: reduceMotion ? 0 : 0.4, ease: easeOut }}
             onClick={(e) => e.stopPropagation()}
-            className="relative z-10 w-full max-w-5xl max-h-[90vh] overflow-hidden border border-[var(--border)] bg-[color-mix(in_srgb,var(--surface-raised)_96%,transparent)] shadow-[0_30px_90px_-30px_rgb(var(--shadow-color,0_0_0)/0.5)] flex flex-col"
+            className="relative z-10 w-full max-w-5xl max-h-[92svh] overflow-hidden border border-[var(--border)] bg-[color-mix(in_srgb,var(--surface-raised)_96%,transparent)] shadow-[0_30px_90px_-30px_rgb(var(--shadow-color,0_0_0)/0.5)] flex flex-col"
           >
-            <div className="flex items-start justify-between gap-4 px-4 sm:px-6 py-4 border-b border-[var(--border)] bg-[color-mix(in_srgb,var(--surface-raised)_92%,transparent)]">
+            <div className="flex shrink-0 items-start justify-between gap-4 px-4 sm:px-6 py-4 border-b border-[var(--border)] bg-[color-mix(in_srgb,var(--surface-raised)_92%,transparent)]">
               <div className="min-w-0">
                 <h3 className="text-base sm:text-lg font-semibold tracking-[-0.01em] text-[var(--foreground)] leading-snug break-words">
                   {activeCert.title}
@@ -426,8 +507,8 @@ export function CertificatesPageClient({ certificates }: Props) {
                 </svg>
               </button>
             </div>
-            <div className="relative flex-1 min-h-0 bg-[color-mix(in_srgb,var(--surface)_55%,transparent)]">
-              <div className="relative w-full h-[min(70vh,44rem)]">
+            <div data-lenis-prevent className="relative flex-1 min-h-0 overflow-y-auto overscroll-contain bg-[color-mix(in_srgb,var(--surface)_55%,transparent)]">
+              <div className="relative w-full h-[min(60svh,42rem)] min-h-[240px] sm:h-[min(70svh,44rem)]">
                 <Image
                   src={activeCert.image}
                   alt={`${activeCert.title} — ${activeCert.issuer} certificate, ${activeCert.year}`}

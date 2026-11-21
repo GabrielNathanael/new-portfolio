@@ -1,7 +1,7 @@
-﻿import type { Metadata, Viewport } from "next";
+import type { Metadata, Viewport } from "next";
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
-import { display, text, mono } from "./fonts";
+import { display, body, mono } from "./fonts";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { ThemeUtility } from "@/components/layout/ThemeUtility";
 import "./globals.css";
@@ -12,10 +12,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f3f5f7" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a0c0f" },
-  ],
+  themeColor: "#F5F0E6",
 };
 
 export const metadata: Metadata = {
@@ -99,10 +96,13 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${display.variable} ${text.variable} ${mono.variable}`}
+      className={`${display.variable} ${body.variable} ${mono.variable}`}
       suppressHydrationWarning
     >
       <head>
+        {/* Critical background paint: apply the exact palette background before
+            any stylesheet/JS loads so there is no white or off-color flash. */}
+        <style>{`html,body{background:#F5F0E6!important;color-scheme:light}html.dark,html.dark body{background:#181817!important;color-scheme:dark}`}</style>
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(personSchema) }}
@@ -117,8 +117,14 @@ export default function RootLayout({
             {children}
           </main>
           <ThemeUtility />
-          <Analytics />
-          <SpeedInsights />
+          {/* Vercel's SDK assets only exist on the Vercel platform; gating them
+              keeps local builds free of 404 console errors. */}
+          {process.env.VERCEL ? (
+            <>
+              <Analytics />
+              <SpeedInsights />
+            </>
+          ) : null}
         </ThemeProvider>
       </body>
     </html>

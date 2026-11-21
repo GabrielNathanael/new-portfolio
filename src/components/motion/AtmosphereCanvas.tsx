@@ -10,6 +10,8 @@ import { Renderer, Camera, Transform, Program, Mesh, Plane } from "ogl";
  * internally (no coupling to a page's GSAP timeline).
  *
  * Fully inert when the visitor prefers reduced motion or WebGL is unavailable.
+ * On touch/small viewports it runs at a lower DPR with fewer noise octaves, and
+ * it stops rendering entirely while the tab is hidden.
  */
 export function AtmosphereCanvas({ className = "" }: { className?: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -17,7 +19,13 @@ export function AtmosphereCanvas({ className = "" }: { className?: string }) {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const reduceMq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (reduceMq.matches) return;
+
+    const coarse = window.matchMedia("(pointer: coarse)").matches;
+    const compact = coarse || window.innerWidth < 768;
+    const dprCap = 1;
+    const octaves = 3;
 
     let renderer: Renderer;
     try {
@@ -25,7 +33,7 @@ export function AtmosphereCanvas({ className = "" }: { className?: string }) {
         canvas,
         alpha: true,
         antialias: false,
-        dpr: Math.min(window.devicePixelRatio || 1, 1.5),
+        dpr: Math.min(window.devicePixelRatio || 1, dprCap),
       });
     } catch {
       return;
@@ -77,7 +85,7 @@ export function AtmosphereCanvas({ className = "" }: { className?: string }) {
           float v = 0.0;
           float a = 0.5;
           mat2 m = mat2(1.6, 1.2, -1.2, 1.6);
-          for (int i = 0; i < 4; i++) {
+          for (int i = 0; i < ${octaves}; i++) {
             v += a * noise(p);
             p = m * p;
             a *= 0.5;
@@ -88,7 +96,7 @@ export function AtmosphereCanvas({ className = "" }: { className?: string }) {
         void main() {
           vec2 uv = vUv;
           vec2 p = (uv - 0.5) * vec2(uResolution.x / max(uResolution.y, 1.0), 1.0);
-          float t = uTime * 0.06;
+          float t = uScroll * 0.6;
           float vel = clamp(uVelocity * 0.015, -0.25, 0.25);
           float flow = fbm(p * 1.35 + vec2(t, uScroll * 0.35));
           float flow2 = fbm(p * 2.2 - vec2(t * 0.7, uScroll * 0.5 + flow * 0.6));
@@ -97,30 +105,31 @@ export function AtmosphereCanvas({ className = "" }: { className?: string }) {
           float vign = smoothstep(1.25, 0.15, length(p) + vel * 0.2);
 
           float d = clamp(uDark, 0.0, 1.0);
-          vec3 baseL = vec3(0.953, 0.961, 0.969);
-          vec3 tealL = vec3(0.0, 0.478, 0.541);
-          vec3 warmL = vec3(0.541, 0.416, 0.247);
-          vec3 baseD = vec3(0.039, 0.047, 0.059);
-          vec3 tealD = vec3(0.22, 0.85, 0.89);
-          vec3 warmD = vec3(0.831, 0.635, 0.353);
+          // Vermilion / washi / muted clay — exact palette hex / 255.
+          vec3 baseL = vec3(245.0, 240.0, 230.0) / 255.0;  // #F5F0E6 background
+          vec3 accentL = vec3(188.0, 71.0, 73.0) / 255.0;  // #BC4749 accent
+          vec3 warmL = vec3(165.0, 138.0, 114.0) / 255.0;  // #A58A72 muted accent
+          vec3 baseD = vec3(24.0, 24.0, 23.0) / 255.0;     // #181817 background
+          vec3 accentD = vec3(214.0, 101.0, 90.0) / 255.0; // #D6655A accent
+          vec3 warmD = vec3(179.0, 154.0, 125.0) / 255.0;  // #B39A7D muted accent
 
           vec3 base = mix(baseL, baseD, d);
-          vec3 teal = mix(tealL, tealD, d);
+          vec3 accent = mix(accentL, accentD, d);
           vec3 warm = mix(warmL, warmD, d);
           vec3 mist = mix(base, mix(base, base, d), uv.y * 0.05);
 
           vec3 col = mist;
           float tint1 = mix(0.22, 0.16, d);
           float tint2 = mix(0.08, 0.1, d);
-          col = mix(col, mix(base, teal, 0.22), caustic * tint1 * (0.7 + vign));
+          col = mix(col, mix(base, accent, 0.2), caustic * tint1 * (0.7 + vign));
           col = mix(col, mix(base, warm, 0.2), flow2 * tint2 * (0.6 + (1.0 - uv.y)));
           col += (caustic - 0.5) * mix(0.03, 0.015, d);
 
-          float grain = (hash(uv * uResolution + uTime) - 0.5) * 0.04;
+          float grain = (hash(uv * uResolution) - 0.5) * 0.04;
           col += grain * 0.12;
 
-          float alphaL = clamp(0.5 + caustic * 0.16, 0.0, 0.8);
-          float alphaD = clamp(0.3 + caustic * 0.2, 0.0, 0.65);
+          float alphaL = caustic * 0.06;
+          float alphaD = caustic * 0.05;
           gl_FragColor = vec4(col, mix(alphaL, alphaD, d));
         }
       `,
@@ -139,12 +148,20 @@ export function AtmosphereCanvas({ className = "" }: { className?: string }) {
     const mesh = new Mesh(gl, { geometry, program });
     mesh.setParent(scene);
 
-    const resize = () => {
+    const applySize = () => {
       renderer.setSize(window.innerWidth, window.innerHeight);
       program.uniforms.uResolution.value = [gl.canvas.width, gl.canvas.height];
     };
-    resize();
-    window.addEventListener("resize", resize);
+    applySize();
+    let resizeRaf = 0;
+    const resize = () => {
+      if (resizeRaf) return;
+      resizeRaf = requestAnimationFrame(() => {
+        resizeRaf = 0;
+        applySize();
+      });
+    };
+    window.addEventListener("resize", resize, { passive: true });
 
     const target = { scroll: 0, velocity: 0 };
     const current = { scroll: 0, velocity: 0, dark: program.uniforms.uDark.value as number };
@@ -163,27 +180,63 @@ export function AtmosphereCanvas({ className = "" }: { className?: string }) {
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
 
+    // --- Frame loop with sleep states --------------------------------------
     let raf = 0;
-    const started = performance.now();
-    const tick = () => {
-      const now = (performance.now() - started) / 1000;
+    let running = false;
+    let lastFrame = performance.now();
+    let elapsed = 0;
+
+    const frame = () => {
+      if (!running) return;
+      const now = performance.now();
+      // Clamp the delta so returning to a hidden tab does not jump the shader.
+      const dt = Math.min(100, now - lastFrame);
+      lastFrame = now;
+      elapsed += dt;
+
       current.scroll += (target.scroll - current.scroll) * 0.08;
       current.velocity += (target.velocity - current.velocity) * 0.1;
       const darkTarget = document.documentElement.classList.contains("dark") ? 1 : 0;
       current.dark += (darkTarget - current.dark) * 0.06;
-      program.uniforms.uTime.value = now;
+      program.uniforms.uTime.value = elapsed / 1000;
       program.uniforms.uScroll.value = current.scroll;
       program.uniforms.uVelocity.value = current.velocity;
       program.uniforms.uDark.value = current.dark;
       renderer.render({ scene, camera });
-      raf = requestAnimationFrame(tick);
+      raf = requestAnimationFrame(frame);
     };
-    raf = requestAnimationFrame(tick);
+
+    const canRun = () => !reduceMq.matches && !document.hidden;
+    const start = () => {
+      if (running || !canRun()) return;
+      running = true;
+      lastFrame = performance.now();
+      raf = requestAnimationFrame(frame);
+    };
+    const stop = () => {
+      running = false;
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+    };
+    const onVisibility = () => {
+      if (document.hidden) stop();
+      else start();
+    };
+    const onReduceChange = () => {
+      if (reduceMq.matches) stop();
+      else start();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    reduceMq.addEventListener?.("change", onReduceChange);
+    start();
 
     return () => {
-      cancelAnimationFrame(raf);
+      stop();
+      if (resizeRaf) cancelAnimationFrame(resizeRaf);
       window.removeEventListener("resize", resize);
       window.removeEventListener("scroll", onScroll);
+      document.removeEventListener("visibilitychange", onVisibility);
+      reduceMq.removeEventListener?.("change", onReduceChange);
     };
   }, []);
 

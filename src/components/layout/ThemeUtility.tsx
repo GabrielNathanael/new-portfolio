@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTheme } from "next-themes";
 import { motion, AnimatePresence } from "framer-motion";
+import { usePrefersReducedMotion } from "@/components/motion/usePrefersReducedMotion";
 
 function ThemeIcon({ dark }: { dark: boolean }) {
   return dark ? (
@@ -23,6 +24,7 @@ function ThemeIcon({ dark }: { dark: boolean }) {
  */
 export function ThemeUtility() {
   const { theme, setTheme, resolvedTheme } = useTheme();
+  const reduceMotion = usePrefersReducedMotion() ?? false;
   const [mounted, setMounted] = useState(false);
   const btnRef = useRef<HTMLButtonElement>(null);
 
@@ -31,7 +33,8 @@ export function ThemeUtility() {
   const toggleTheme = useCallback(async () => {
     const next = (resolvedTheme || theme) === "dark" ? "light" : "dark";
     const origin = btnRef.current;
-    if (!document.startViewTransition || !origin) {
+    // No radial reveal or animated icon when the visitor prefers less motion.
+    if (reduceMotion || !document.startViewTransition || !origin) {
       setTheme(next);
       return;
     }
@@ -57,33 +60,37 @@ export function ThemeUtility() {
         pseudoElement: "::view-transition-new(root)",
       }
     );
-  }, [resolvedTheme, theme, setTheme]);
+  }, [resolvedTheme, theme, setTheme, reduceMotion]);
 
   const isDark = (resolvedTheme || theme) === "dark";
 
   return (
-    <div className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] right-[var(--gutter)] z-40 md:bottom-6">
+    <div className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] right-[calc(var(--gutter)+env(safe-area-inset-right,0px))] z-40 md:bottom-6">
       <button
         ref={btnRef}
         type="button"
         onClick={toggleTheme}
         aria-label="Toggle theme"
         title="Toggle theme"
-        className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border)] bg-[color-mix(in_srgb,var(--surface-raised)_72%,transparent)] text-[var(--foreground-muted)] backdrop-blur-md hover:text-[var(--foreground)] hover:border-[var(--border-strong)] transition-colors duration-200"
+        className="inline-flex h-11 w-11 min-h-11 min-w-11 touch-manipulation items-center justify-center rounded-full border border-[var(--border)] bg-[color-mix(in_srgb,var(--surface-raised)_72%,transparent)] text-[var(--foreground-muted)] backdrop-blur-md hover:text-[var(--foreground)] hover:border-[var(--border-strong)] transition-colors duration-200"
       >
         {mounted ? (
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.span
-              key={isDark ? "sun" : "moon"}
-              initial={{ y: 4, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: -4, opacity: 0 }}
-              transition={{ duration: 0.16 }}
-              className="inline-flex"
-            >
-              <ThemeIcon dark={isDark} />
-            </motion.span>
-          </AnimatePresence>
+          reduceMotion ? (
+            <ThemeIcon dark={isDark} />
+          ) : (
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span
+                key={isDark ? "sun" : "moon"}
+                initial={{ y: 4, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                exit={{ y: -4, opacity: 0 }}
+                transition={{ duration: 0.16 }}
+                className="inline-flex"
+              >
+                <ThemeIcon dark={isDark} />
+              </motion.span>
+            </AnimatePresence>
+          )
         ) : (
           <ThemeIcon dark={false} />
         )}

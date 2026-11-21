@@ -1,16 +1,13 @@
-﻿import { Fraunces, Plus_Jakarta_Sans, IBM_Plex_Mono } from "next/font/google";
+﻿import { Bodoni_Moda, IBM_Plex_Mono } from "next/font/google";
 
-export const display = Fraunces({
+export const display = Bodoni_Moda({
   subsets: ["latin"],
   variable: "--font-display",
   display: "swap",
 });
 
-export const body = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  variable: "--font-body",
-  display: "swap",
-});
+/** Satoshi is declared via @font-face in globals.css (family name "Satoshi"). */
+export const body = { variable: "" };
 
 export const mono = IBM_Plex_Mono({
   subsets: ["latin"],
