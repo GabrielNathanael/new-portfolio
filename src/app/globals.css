@@ -214,7 +214,7 @@
 /* 767px is one below Tailwind's `md` (768px) — keeps the short hero in sync
    with the JS `simplify` threshold. Coarse pointers use it at any width. */
 @media (max-width: 767px), (pointer: coarse) {
-  .hero-pin { height: 150svh; min-height: 130svh; }
+  .hero-pin { height: 116svh; min-height: 110svh; }
 }
 .scroll-cue-chevrons {
   display: flex;

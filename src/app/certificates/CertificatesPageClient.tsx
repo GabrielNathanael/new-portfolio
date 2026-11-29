@@ -414,9 +414,9 @@ export function CertificatesPageClient({ certificates }: Props) {
                                     src={cert.image}
                                     alt={`${cert.title} — ${cert.issuer} (${cert.year})`}
                                     fill
-                                    priority={index === 0}
-                                    loading={index === 0 ? "eager" : undefined}
-                                    fetchPriority={index === 0 ? "high" : "auto"}
+                                    priority={index < 2}
+                                    loading={index < 2 ? "eager" : undefined}
+                                    fetchPriority={index < 2 ? "high" : "auto"}
                                     className="object-contain p-4 sm:p-6"
                                     sizes="(max-width: 1024px) 100vw, 66vw"
                                   />
@@ -467,6 +467,9 @@ export function CertificatesPageClient({ certificates }: Props) {
                                       src={cert.image}
                                       alt=""
                                       fill
+                                      priority={slideIndex === 0}
+                                      loading={slideIndex === 0 ? "eager" : undefined}
+                                      fetchPriority={slideIndex === 0 ? "high" : "auto"}
                                       className="object-contain"
                                       sizes="(max-width: 639px) 96px, 168px"
                                     />

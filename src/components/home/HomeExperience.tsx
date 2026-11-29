@@ -199,7 +199,7 @@ function initAtmosphere(canvas: HTMLCanvasElement, reduceMotion: boolean, isDark
     // Full-screen fbm is fill-rate bound; ~24fps is visually identical for
     // this slow, near-invisible drift and keeps integrated GPUs smooth.
     const frameNow = performance.now();
-    if (frameNow - (frame as number) < 42) return;
+    if (frameNow - (frame as number) < (lowPower ? 84 : 42)) return;
     (frame as number) = frameNow;
     const now = (frameNow - startT) / 1000;
     current.scroll += (target.scroll - current.scroll) * 0.08;
@@ -291,9 +291,9 @@ export default function HomeExperience({ projects, experiences, certificates, pr
       // Flowing-section reveals are deliberately slower than before: a wide
       // scroll band plus heavier scrub smoothing means each card/row/line
       // unfolds gradually instead of snapping 0→1 in a few hundred pixels.
-      const scrubReveal = simplifyMotion ? 0.5 : 1;
-      const scrubHero = simplifyMotion ? 0.5 : 0.85;
-      const scrubParallax = simplifyMotion ? 0.35 : 1;
+      const scrubReveal = simplifyMotion ? true : 1;
+      const scrubHero = simplifyMotion ? true : 0.85;
+      const scrubParallax = simplifyMotion ? true : 1;
 
       // Lenis only on fine-pointer desktop; touch/small viewports scroll
       // natively so there is no inertia loop fighting the finger.
@@ -373,16 +373,16 @@ export default function HomeExperience({ projects, experiences, certificates, pr
             // repaints the text every frame; yPercent/opacity/stagger keep the
             // same word-by-word reveal without the repaint cost.
             if (titleWords.length) {
-              gsap.set(titleWords, { yPercent: 120, opacity: 0, filter: "blur(4px)" });
+              gsap.set(titleWords, { yPercent: 120, opacity: 0, ...(simplifyMotion ? {} : { filter: "blur(4px)" }) });
             } else if (titleLines.length) {
-              gsap.set(titleLines, { yPercent: 110, opacity: 0, filter: "blur(10px)" });
+              gsap.set(titleLines, { yPercent: 110, opacity: 0, ...(simplifyMotion ? {} : { filter: "blur(10px)" }) });
             } else {
-              gsap.set(q(".hero-title"), { y: 50, opacity: 0, filter: "blur(10px)" });
+              gsap.set(q(".hero-title"), { y: 50, opacity: 0, ...(simplifyMotion ? {} : { filter: "blur(10px)" }) });
             }
 
             const syncInteractive = () => {
               const p = heroTl?.scrollTrigger?.progress ?? 0;
-              hero.classList.toggle("hero-ready", p >= 0.42);
+              hero.classList.toggle("hero-ready", p >= 0.08);
             };
             const heroTl = gsap.timeline({
               defaults: { ease: "none" },
@@ -400,11 +400,11 @@ export default function HomeExperience({ projects, experiences, certificates, pr
               .to(q(".hero-band-bottom"), { yPercent: 0, opacity: 0.24, duration: 0.32 }, 0.46);
 
             if (titleWords.length) {
-              heroTl.to(titleWords, { yPercent: 0, opacity: 1, filter: "blur(0px)", stagger: 0.02, duration: 0.42 }, 0.1);
+              heroTl.to(titleWords, { yPercent: 0, opacity: 1, ...(simplifyMotion ? {} : { filter: "blur(0px)" }), stagger: 0.02, duration: 0.42 }, 0.1);
             } else if (titleLines.length) {
-              heroTl.to(titleLines, { yPercent: 0, opacity: 1, filter: "blur(0px)", stagger: 0.05, duration: 0.4 }, 0.1);
+              heroTl.to(titleLines, { yPercent: 0, opacity: 1, ...(simplifyMotion ? {} : { filter: "blur(0px)" }), stagger: 0.05, duration: 0.4 }, 0.1);
             } else {
-              heroTl.to(q(".hero-title"), { y: 0, opacity: 1, filter: "blur(0px)", duration: 0.4 }, 0.1);
+              heroTl.to(q(".hero-title"), { y: 0, opacity: 1, ...(simplifyMotion ? {} : { filter: "blur(0px)" }), duration: 0.4 }, 0.1);
             }
             heroTl
               .to(q(".hero-meta"), { y: 0, opacity: 1, duration: 0.26 }, 0.34)
@@ -682,7 +682,9 @@ export default function HomeExperience({ projects, experiences, certificates, pr
                           fill
                           sizes="(min-width: 1024px) 58vw, 100vw"
                           className="object-cover"
-                          priority={i === 0}
+                          priority={i < 2}
+                          loading={i < 2 ? "eager" : undefined}
+                          fetchPriority={i < 2 ? "high" : "auto"}
                         />
                       ) : (
                         <div className="absolute inset-0 flex items-center justify-center text-[var(--foreground-muted)]">Project image</div>
@@ -759,6 +761,9 @@ export default function HomeExperience({ projects, experiences, certificates, pr
                           fill
                           sizes="(min-width: 1024px) 50vw, 100vw"
                           className="object-contain p-4 sm:p-6 lg:p-7"
+                          priority={i === 0}
+                          loading={i === 0 ? "eager" : undefined}
+                          fetchPriority={i === 0 ? "high" : "auto"}
                         />
                       ) : (
                         <div className="absolute inset-0 flex items-center justify-center text-[var(--foreground-muted)]">Certificate image</div>
@@ -833,16 +838,16 @@ export default function HomeExperience({ projects, experiences, certificates, pr
           <div className="glass relative overflow-hidden p-7 sm:p-10 lg:p-14">
             <div className="absolute -right-[8%] -top-[20%] h-[38vh] w-[30vw] rounded-full blur-3xl" aria-hidden="true"
               style={{ background: "radial-gradient(circle, color-mix(in srgb, var(--background) 30%, transparent), transparent 70%)" }} />
-            <div className="relative grid grid-cols-12 gap-8 lg:gap-10 items-end">
-              <div className="col-span-12 lg:col-span-7">
-                <h2 className="display vel-skew text-[clamp(2.5rem,5.8vw,5.4rem)] leading-[0.94] mb-5">
+            <div className="relative grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-10 items-end">
+              <div className="col-span-1 lg:col-span-7 min-w-0">
+                <h2 className="display vel-skew text-[clamp(2rem,7.5vw,5.4rem)] leading-[0.94] mb-5 break-words">
                   Let&apos;s build something clear and enduring.
                 </h2>
                 <p className="text-[var(--foreground-muted)] max-w-xl text-base sm:text-lg leading-relaxed mb-8">
                   I&apos;m available for opportunities and collaborations. If you need someone to design, build, and ship
                   thoughtful digital products end to end, I&apos;d love to hear from you.
                 </p>
-                <div className="flex flex-wrap gap-3">
+                <div className="flex flex-wrap gap-3 w-full">
                   <Link href="/contact" className="btn btn-primary">Start a conversation</Link>
                   {profile?.resume ? <a href={profile.resume} target="_blank" rel="noreferrer" className="btn btn-ghost">View resume</a> : null}
                   <Link href="/about" className="explore-pill">More about me <span className="explore-arrow" aria-hidden="true">↗</span></Link>
