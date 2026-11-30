@@ -66,6 +66,7 @@ export const metadata: Metadata = {
       "Software engineer building thoughtful digital products, from clear interfaces to reliable systems.",
   },
   alternates: { canonical: BASE_URL },
+  manifest: "/site.webmanifest",
 };
 
 const personSchema = {
