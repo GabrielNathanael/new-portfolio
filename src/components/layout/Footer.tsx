@@ -2,6 +2,11 @@
 
 const footerLinks = [
   {
+    href: "/",
+    label: "Home",
+    external: false,
+  },
+  {
     href: "https://github.com/GabrielNathanael",
     label: "GitHub",
     external: true,
@@ -32,12 +37,14 @@ export function Footer() {
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 py-10">
           {/* Left */}
           <div className="flex flex-col gap-1">
-            <span
-              className="font-bold text-sm tracking-tight text-foreground"
+            <Link
+              href="/"
+              aria-label="Home — Gabriel Nathanael Purba"
+              className="font-bold text-sm tracking-tight text-foreground hover:text-accent transition-colors duration-200 w-fit"
               style={{ fontFamily: "var(--font-display)" }}
             >
               Gabriel Nathanael Purba
-            </span>
+            </Link>
             <span className="text-label text-[var(--foreground-faint)]">
               Software Engineer — {year}
             </span>
