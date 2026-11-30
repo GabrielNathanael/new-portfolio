@@ -8,7 +8,7 @@ import { PageTransition } from "@/components/layout/PageTransition";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import "./globals.css";
 
-const BASE_URL = "https://www.gabrielnathanael.site";
+const BASE_URL = "https://www.gabrielnathanael.com";
 
 export const viewport: Viewport = {
   width: "device-width",

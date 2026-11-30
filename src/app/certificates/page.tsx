@@ -12,11 +12,11 @@ export const revalidate = 21600;
 export const metadata: Metadata = {
   title: "Certificates",
   description: "Professional certifications earned by Gabriel Nathanael Purba including AWS, Google Cloud, and more.",
-  alternates: { canonical: "https://www.gabrielnathanael.site/certificates" },
+  alternates: { canonical: "https://www.gabrielnathanael.com/certificates" },
   openGraph: {
     title: "Certificates — Gabriel Nathanael Purba",
     description: "Professional certifications earned by Gabriel Nathanael Purba including AWS, Google Cloud, and more.",
-    url: "https://www.gabrielnathanael.site/certificates",
+    url: "https://www.gabrielnathanael.com/certificates",
   },
 };
 

@@ -2,7 +2,7 @@ import { chromium } from "playwright";
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 for (const width of [390, 430]) {
   const page = await browser.newPage({ viewport: { width, height: 844 }, deviceScaleFactor: 2 });
-  await page.goto("https://gabrielnathanael.site", { waitUntil: "domcontentloaded", timeout: 60000 });
+  await page.goto("https://gabrielnathanael.com", { waitUntil: "domcontentloaded", timeout: 60000 });
   await page.waitForTimeout(1500);
   const m = await page.evaluate(() => {
     const h2 = document.querySelector("#close h2");

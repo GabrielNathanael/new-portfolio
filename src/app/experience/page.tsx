@@ -13,12 +13,12 @@ export const metadata: Metadata = {
   title: "Experience",
   description:
     "Professional experience of Gabriel Nathanael Purba — roles, responsibilities, and projects across teams and freelance work.",
-  alternates: { canonical: "https://www.gabrielnathanael.site/experience" },
+  alternates: { canonical: "https://www.gabrielnathanael.com/experience" },
   openGraph: {
     title: "Experience — Gabriel Nathanael Purba",
     description:
       "Professional experience of Gabriel Nathanael Purba — roles, responsibilities, and projects across teams and freelance work.",
-    url: "https://www.gabrielnathanael.site/experience",
+    url: "https://www.gabrielnathanael.com/experience",
   },
 };
 

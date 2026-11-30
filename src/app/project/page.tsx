@@ -14,12 +14,12 @@ export const metadata: Metadata = {
   title: "Projects",
   description:
     "Selected projects and personal work by Gabriel Nathanael Purba, a software engineer building digital products with Next.js, React, and TypeScript.",
-  alternates: { canonical: "https://www.gabrielnathanael.site/project" },
+  alternates: { canonical: "https://www.gabrielnathanael.com/project" },
   openGraph: {
     title: "Projects — Gabriel Nathanael Purba",
     description:
       "Selected projects and personal work by Gabriel Nathanael Purba, a software engineer building digital products.",
-    url: "https://www.gabrielnathanael.site/project",
+    url: "https://www.gabrielnathanael.com/project",
   },
 };
 

@@ -13,8 +13,8 @@ import HomeExperience from "@/components/home/HomeExperience";
 export const revalidate = 21600;
 
 export const metadata: Metadata = {
-  alternates: { canonical: "https://www.gabrielnathanael.site" },
-  openGraph: { url: "https://www.gabrielnathanael.site" },
+  alternates: { canonical: "https://www.gabrielnathanael.com" },
+  openGraph: { url: "https://www.gabrielnathanael.com" },
 };
 
 export default async function HomePage() {

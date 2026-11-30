@@ -3,11 +3,11 @@
 export const metadata: Metadata = {
   title: "Contact",
   description: "Get in touch with Gabriel Nathanael Purba — Software Engineer, available for opportunities and collaborations.",
-  alternates: { canonical: "https://www.gabrielnathanael.site/contact" },
+  alternates: { canonical: "https://www.gabrielnathanael.com/contact" },
   openGraph: {
     title: "Contact - Gabriel Nathanael Purba",
     description: "Get in touch with Gabriel Nathanael Purba — Software Engineer.",
-    url: "https://www.gabrielnathanael.site/contact",
+    url: "https://www.gabrielnathanael.com/contact",
   },
 };
 
