@@ -17,9 +17,14 @@ export function PageFlowFooter({ currentHref }: { currentHref: string }) {
   const current = getStep(currentHref);
   const label = continueLabel(next);
 
-  const secondary = (CLOSING_LINKS[currentHref] ?? []).filter(
-    (link) => link.href !== next.href
-  );
+  const secondary = [
+    ...(CLOSING_LINKS[currentHref] ?? []).filter(
+      (link) => link.href !== next.href && link.href !== "/"
+    ),
+    ...(next.href === "/"
+      ? []
+      : [{ href: "/", label: "Back to home" }]),
+  ];
 
   return (
     <section
