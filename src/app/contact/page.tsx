@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { usePrefersReducedMotion } from "@/components/motion/usePrefersReducedMotion";
+import { mobileFadeProps, useCoarseMobile } from "@/components/motion/useCoarseMobile";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Toaster, toast } from "sonner";
 import { PageFlowFooter } from "@/components/layout/PageFlowFooter";
@@ -37,6 +38,8 @@ export default function ContactPage() {
 
   const shouldReduceMotion = usePrefersReducedMotion();
   const reduceMotion = !!shouldReduceMotion;
+  const coarseMobile = useCoarseMobile();
+  const fadeProps = mobileFadeProps(coarseMobile);
 
   const pageRef = useRef<HTMLDivElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -276,7 +279,7 @@ export default function ContactPage() {
           {/* Contact form */}
           <section className="container-grid pb-14 sm:pb-20" aria-labelledby="composer-title">
             <div className="grid grid-cols-12 gap-8 lg:gap-12">
-              <div className="col-span-12 lg:col-span-4 xl:col-span-3">
+              <motion.div {...fadeProps} className="col-span-12 lg:col-span-4 xl:col-span-3">
                 <p data-from="left" className="kicker mb-4 text-[var(--accent-strong)]">
                   The message
                 </p>
@@ -291,10 +294,10 @@ export default function ContactPage() {
                 <p data-from="right" className="text-[var(--foreground-muted)] leading-relaxed max-w-sm">
                   A short brief is enough — who you are, what you are building, and how I can help.
                 </p>
-              </div>
+              </motion.div>
 
               <div className="col-span-12 lg:col-span-8 xl:col-span-9">
-                <div data-from="bottom" className="max-w-3xl">
+                <motion.div {...fadeProps} data-from="bottom" className="max-w-3xl">
                   <AnimatePresence mode="wait" initial={false}>
                     {submitted ? (
                       <motion.div
@@ -436,7 +439,7 @@ export default function ContactPage() {
                       </motion.form>
                     )}
                   </AnimatePresence>
-                </div>
+                </motion.div>
               </div>
             </div>
           </section>
@@ -446,7 +449,7 @@ export default function ContactPage() {
             <div className="w-full">
             <div className="fx-line w-full" aria-hidden="true" />
             <div className="grid grid-cols-12 gap-8 lg:gap-12 pt-10 sm:pt-14">
-              <div className="col-span-12 lg:col-span-4">
+              <motion.div {...fadeProps} className="col-span-12 lg:col-span-4">
                 <p data-from="left" className="kicker mb-4 text-[var(--accent-strong)]">
                   Direct lines
                 </p>
@@ -457,9 +460,9 @@ export default function ContactPage() {
                   Prefer a quicker channel? Email and WhatsApp are the most direct. I&apos;m open to full-time, freelance,
                   and collaboration inquiries.
                 </p>
-              </div>
+              </motion.div>
 
-              <div className="col-span-12 lg:col-span-8" data-contact-channels>
+              <motion.div {...fadeProps} className="col-span-12 lg:col-span-8" data-contact-channels>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-10 gap-y-0 border-t border-[var(--border)]">
                   <div data-contact-channel className="border-b border-[var(--border)] py-5 sm:py-6">
                     <p className="text-label text-[var(--foreground-faint)] mb-2">Email</p>
@@ -500,15 +503,15 @@ export default function ContactPage() {
                   ))}
                 </div>
 
-                <div data-from="bottom" className="pt-10 sm:pt-14 max-w-2xl">
+                <motion.div {...fadeProps} data-from="bottom" className="pt-10 sm:pt-14 max-w-2xl">
                   <p className="pull-statement display text-[clamp(1.35rem,2.4vw,2rem)] leading-[1.15] text-[var(--foreground)]">
                     I look forward to hearing what you&apos;re working on.
                   </p>
                   <p className="mt-3 text-[var(--foreground-muted)] leading-relaxed">
                     Thoughtful messages, clear ideas, and honest collaborations — always welcome.
                   </p>
-                </div>
-              </div>
+                </motion.div>
+              </motion.div>
             </div>
             </div>
           </section>

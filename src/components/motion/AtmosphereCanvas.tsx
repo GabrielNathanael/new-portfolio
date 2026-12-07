@@ -10,8 +10,9 @@ import { Renderer, Camera, Transform, Program, Mesh, Plane } from "ogl";
  * internally (no coupling to a page's GSAP timeline).
  *
  * Fully inert when the visitor prefers reduced motion or WebGL is unavailable.
- * On touch/small viewports it runs at a lower DPR with fewer noise octaves, and
- * it stops rendering entirely while the tab is hidden.
+ * Inert on touch/small viewports too: mobile gets no animated background
+ * layer at all (the static CSS atmosphere underneath carries the look).
+ * It also stops rendering entirely while the tab is hidden.
  */
 export function AtmosphereCanvas({ className = "" }: { className?: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -24,6 +25,7 @@ export function AtmosphereCanvas({ className = "" }: { className?: string }) {
 
     const coarse = window.matchMedia("(pointer: coarse)").matches;
     const compact = coarse || window.innerWidth < 768;
+    if (compact) return;
     const dprCap = 1;
     const octaves = 3;
 

@@ -106,6 +106,13 @@ export function useStoryMotion(
     const ctx = gsap.context(() => {
       const q = gsap.utils.selector(root);
 
+      // Mobile/coarse: NO GSAP animations at all — no splits, no scrubbed
+      // reveals, and bespoke onSetup scenes are skipped too, so nothing
+      // ever enters a hidden from-state. Content is statically visible as
+      // authored; simple fade-ups on mobile are Framer Motion's job in
+      // the page JSX. Desktop path below is unchanged.
+      if (simplify) return;
+
       // --- Split kinetic headings (used by both hero + section titles) ---
       gsap.utils.toArray<HTMLElement>("[data-split]", root).forEach((el) => {
         try {

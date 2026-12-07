@@ -218,12 +218,18 @@
 @media (max-width: 767px), (pointer: coarse) {
   /* Mobile/coarse hero flows naturally at content height (title block,
      then the stacked "Now" card) instead of the 100svh clipped sticky
-     stage: the entrance there is time-based on load, so nothing needs
-     the one-screen stage, and the clip was cutting the card's bottom
-     while the scroll cue overlapped it. */
+     stage, and is statically visible: no GSAP runs on mobile at all, so
+     nothing may gate its content behind an animation state. */
   .hero-pin { height: auto; min-height: 0; }
   .hero-sticky { position: relative; height: auto; overflow: visible; }
   .hero-stage-inner { height: auto; }
+  .hero-title, .hero-meta, .hero-cta, .hero-side {
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+    transform: none !important;
+    filter: none !important;
+  }
 }
 .scroll-cue-chevrons {
   display: flex;

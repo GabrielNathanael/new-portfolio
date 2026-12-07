@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { motion } from "framer-motion";
 import { useTheme } from "next-themes";
+import { mobileFadeProps, useCoarseMobile } from "@/components/motion/useCoarseMobile";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
@@ -229,6 +231,10 @@ export default function HomeExperience({ projects, experiences, certificates, pr
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const atmosphereRef = useRef<ReturnType<typeof initAtmosphere> | null>(null);
   const { theme, resolvedTheme } = useTheme();
+  // Mobile/coarse: GSAP is switched off entirely in build() below; section
+  // entrances use plain Framer Motion fade-ups instead (see fadeProps).
+  const coarseMobile = useCoarseMobile();
+  const fadeProps = mobileFadeProps(coarseMobile);
 
 
 
@@ -257,7 +263,7 @@ export default function HomeExperience({ projects, experiences, certificates, pr
     const isDarkNow = document.documentElement.classList.contains("dark");
     const lowPower = window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 768;
     const atmosphere = canvasRef.current
-      ? initAtmosphere(canvasRef.current, window.matchMedia("(prefers-reduced-motion: reduce)").matches, isDarkNow, lowPower)
+      ? initAtmosphere(canvasRef.current, window.matchMedia("(prefers-reduced-motion: reduce)").matches || lowPower, isDarkNow, lowPower)
       : { destroy: () => {}, setScroll: (_s: number, _v: number) => {}, setDark: (_d: boolean) => {} };
     atmosphereRef.current = atmosphere;
 
@@ -301,18 +307,11 @@ export default function HomeExperience({ projects, experiences, certificates, pr
 
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const simplifyMotion = window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 768;
-      // Flowing-section reveals are deliberately slower than before: a wide
-      // scroll band plus heavier scrub smoothing means each card/row/line
-      // unfolds gradually instead of snapping 0→1 in a few hundred pixels.
-      // Mobile scrub uses a numeric catch-up instead of `true` (direct
-      // 1:1): touch scroll events arrive sparsely while the finger is
-      // down (compositor scrolling), so a direct link updates in visible
-      // steps — most noticeable when scrolling back up. The numeric
-      // smoothing interpolates between those sparse updates. Behaviour
-      // stays fully scrubbed/reversible; only the stepping is removed.
-      const scrubReveal = simplifyMotion ? 0.8 : 1;
-      const scrubHero = simplifyMotion ? 0.8 : 0.85;
-      const scrubParallax = simplifyMotion ? 0.8 : 1;
+      // Desktop-only scrub values (mobile returns before any of these run).
+      // Numeric scrub = catch-up smoothing in seconds.
+      const scrubReveal = 1;
+      const scrubHero = 0.85;
+      const scrubParallax = 1;
 
       // Lenis only on fine-pointer desktop; touch/small viewports scroll
       // natively so there is no inertia loop fighting the finger.
@@ -334,8 +333,17 @@ export default function HomeExperience({ projects, experiences, certificates, pr
 
       ctx = gsap.context(() => {
         const q = gsap.utils.selector(root);
-        const setSkew = gsap.quickTo(q(".vel-skew"), "skewX", { duration: simplifyMotion ? 0.25 : 0.6, ease: "power3.out" });
-        const setYShift = gsap.quickTo(q(".vel-shift"), "y", { duration: simplifyMotion ? 0.25 : 0.6, ease: "power3.out" });
+
+        // Mobile/coarse: NO GSAP at all. No SplitText, no scrubbed reveals,
+        // no parallax/clip — nothing is ever put into a hidden from-state,
+        // so content is simply visible as authored (hero visibility is
+        // forced by the coarse CSS rules; section entrances on mobile are
+        // plain Framer Motion fade-ups in the JSX below). Desktop returns
+        // through here only when simplifyMotion is false.
+        if (simplifyMotion) return;
+
+        const setSkew = gsap.quickTo(q(".vel-skew"), "skewX", { duration: 0.6, ease: "power3.out" });
+        const setYShift = gsap.quickTo(q(".vel-shift"), "y", { duration: 0.6, ease: "power3.out" });
 
         if (lenis) {
           lenis.on("scroll", (e: any) => {
@@ -399,37 +407,9 @@ export default function HomeExperience({ projects, experiences, certificates, pr
               gsap.set(q(".hero-title"), { y: 50, opacity: 0, ...(simplifyMotion ? {} : { filter: "blur(10px)" }) });
             }
 
-            if (simplifyMotion) {
-              // Mobile/coarse only: entrance plays on a time base on load,
-              // exactly like the inner pages' heroes do after a page
-              // transition. The scrubbed version gated all content behind
-              // scroll progress over a ~16svh band, which meant: empty
-              // hero on arrival, the name hiding again when scrolling back
-              // to the top, and choppy stepped updates while the finger is
-              // still dragging (sparse touch scroll events). Decorative
-              // bands sit at their final state; no scroll-linked work runs
-              // for the hero. `hero-ready` is added immediately because the
-              // CSS visibility gate would otherwise keep meta/CTA/side
-              // hidden until scroll progress exists. Desktop keeps the
-              // original pinned scrubbed timeline below, untouched.
-              hero.classList.add("hero-ready");
-              gsap.set(q(".hero-band-left"), { xPercent: 0, opacity: 0.28 });
-              gsap.set(q(".hero-band-right"), { xPercent: 0, opacity: 0.28 });
-              gsap.set(q(".hero-band-top"), { yPercent: 0, opacity: 0.2 });
-              gsap.set(q(".hero-band-bottom"), { yPercent: 0, opacity: 0.2 });
-              gsap.to(q(".hero-bg-wash"), { opacity: 0.42, scale: 1.04, duration: 1.4, ease: "power2.out" });
-
-              if (titleWords.length) {
-                gsap.to(titleWords, { yPercent: 0, opacity: 1, duration: 0.85, stagger: 0.09, delay: 0.15, ease: "power3.out" });
-              } else if (titleLines.length) {
-                gsap.to(titleLines, { yPercent: 0, opacity: 1, duration: 0.85, stagger: 0.12, delay: 0.15, ease: "power3.out" });
-              } else {
-                gsap.to(q(".hero-title"), { y: 0, opacity: 1, duration: 0.85, delay: 0.15, ease: "power3.out" });
-              }
-              gsap.to(q(".hero-meta"), { y: 0, opacity: 1, duration: 0.7, delay: 0.55, ease: "power3.out" });
-              gsap.to(q(".hero-side"), { x: 0, opacity: 1, clipPath: "inset(0% 0% 0% 0% round 22px)", duration: 0.8, delay: 0.65, ease: "power3.out" });
-              gsap.to(q(".hero-cta"), { y: 0, opacity: 1, duration: 0.7, delay: 0.85, ease: "power3.out" });
-            } else {
+            // Desktop pinned scrubbed hero. Mobile/coarse returned above,
+            // so this block only ever runs with a fine pointer.
+            {
               const syncInteractive = () => {
                 const p = heroTl?.scrollTrigger?.progress ?? 0;
                 hero.classList.toggle("hero-ready", p >= 0.08);
@@ -717,18 +697,18 @@ export default function HomeExperience({ projects, experiences, certificates, pr
       <section id="work" className="scene scene-flow z-[1]" aria-label="Featured builds">
         <div className="container">
           <div className="grid grid-cols-12 gap-6 lg:gap-10 items-end mb-12 lg:mb-16">
-            <div className="col-span-12 lg:col-span-7" data-from="left">
+            <motion.div {...fadeProps} className="col-span-12 lg:col-span-7" data-from="left">
               <h2 className="display vel-skew text-[clamp(2.4rem,5.6vw,5rem)] leading-[0.96]" data-split="words" data-split-scroll>
                 Projects brought into focus.
               </h2>
               <div className="fx-line mt-6 max-w-md" />
-            </div>
-            <p className="col-span-12 lg:col-span-5 text-[var(--foreground-muted)] max-w-md lg:justify-self-end text-base sm:text-lg" data-from="right">
+            </motion.div>
+            <motion.p {...fadeProps} className="col-span-12 lg:col-span-5 text-[var(--foreground-muted)] max-w-md lg:justify-self-end text-base sm:text-lg" data-from="right">
               A selection of <span className="accent-word">work and personal projects</span>, presented in detail.{" "}
               <Link href="/project" className="explore-link">
                 See every project <span className="explore-arrow" aria-hidden="true">↗</span>
               </Link>
-            </p>
+            </motion.p>
           </div>
 
           <div className="space-y-14 lg:space-y-24">
@@ -736,7 +716,8 @@ export default function HomeExperience({ projects, experiences, certificates, pr
               const reverse = i % 2 === 1;
               return (
                 <article key={project.id} className="frame-grid grid-cols-12" style={{ display: "grid" }}>
-                  <div
+                  <motion.div
+                    {...fadeProps}
                     className={`col-span-12 lg:col-span-7 ${reverse ? "lg:order-2" : ""}`}
                     data-from={reverse ? "right" : "left"}
                     data-clip={reverse ? "right" : "left"}
@@ -757,8 +738,9 @@ export default function HomeExperience({ projects, experiences, certificates, pr
                         <div className="absolute inset-0 flex items-center justify-center text-[var(--foreground-muted)]">Project image</div>
                       )}
                     </div>
-                  </div>
-                  <div
+                  </motion.div>
+                  <motion.div
+                    {...fadeProps}
                     className={`col-span-12 lg:col-span-5 ${reverse ? "lg:order-1" : ""}`}
                     data-from={reverse ? "left" : "right"}
                   >
@@ -782,7 +764,7 @@ export default function HomeExperience({ projects, experiences, certificates, pr
                       {project.demoUrl ? <a className="link-inline" href={project.demoUrl} target="_blank" rel="noreferrer">Live demo</a> : null}
                       {project.githubUrl ? <a className="link-inline" href={project.githubUrl} target="_blank" rel="noreferrer">Source code</a> : null}
                     </div>
-                  </div>
+                  </motion.div>
                 </article>
               );
             })}
@@ -796,24 +778,25 @@ export default function HomeExperience({ projects, experiences, certificates, pr
           <div className="absolute right-[-6%] top-[5%] h-[38vh] w-[28vw] rounded-full blur-3xl" aria-hidden="true" data-parallax="26"
             style={{ background: "radial-gradient(circle, color-mix(in srgb, var(--background) 30%, transparent), transparent 70%)" }} />
           <div className="grid grid-cols-12 gap-6 lg:gap-10 items-end mb-12 lg:mb-16 relative">
-            <div className="col-span-12 lg:col-span-6" data-from="left">
+            <motion.div {...fadeProps} className="col-span-12 lg:col-span-6" data-from="left">
               <h2 className="display vel-skew text-[clamp(2.2rem,4.8vw,4.4rem)] leading-[0.96]" data-split="words" data-split-scroll>
                 Verified learning, in frame.
               </h2>
               <div className="fx-line mt-6 max-w-sm" />
-            </div>
-            <p className="col-span-12 lg:col-span-6 text-[var(--foreground-muted)] max-w-xl lg:justify-self-end text-base sm:text-lg" data-from="top">
+            </motion.div>
+            <motion.p {...fadeProps} className="col-span-12 lg:col-span-6 text-[var(--foreground-muted)] max-w-xl lg:justify-self-end text-base sm:text-lg" data-from="top">
               Selected certificates presented as proof of <span className="accent-word">continuous growth</span>.{" "}
               <Link href="/certificates" className="explore-link">
                 Inspect the full record <span className="explore-arrow" aria-hidden="true">↗</span>
               </Link>
-            </p>
+            </motion.p>
           </div>
 
           <div className={`grid grid-cols-12 gap-6 ${certItems.length === 1 ? "" : "lg:gap-8"} relative`}>
             {certItems.map((cert, i) => (
-              <article
+              <motion.article
                 key={cert.id}
+                {...fadeProps}
                 className={`col-span-12 ${certItems.length === 1 ? "lg:col-span-10 lg:col-start-2" : "lg:col-span-6"}`}
                 data-from={i % 2 === 0 ? "bottom" : "top"}
                 data-clip={i % 2 === 0 ? "bottom" : "top"}
@@ -842,7 +825,7 @@ export default function HomeExperience({ projects, experiences, certificates, pr
                     </div>
                   </div>
                 </div>
-              </article>
+              </motion.article>
             ))}
                       </div>
         </div>
@@ -852,16 +835,16 @@ export default function HomeExperience({ projects, experiences, certificates, pr
       <section id="stack" className="scene scene-flow z-[1]" aria-label="Tech stack">
         <div className="container">
           <div className="grid grid-cols-12 gap-6 lg:gap-10 items-end mb-10 lg:mb-14">
-            <div className="col-span-12 lg:col-span-7" data-from="left">
+            <motion.div {...fadeProps} className="col-span-12 lg:col-span-7" data-from="left">
               <p className="kicker mb-3 text-[var(--accent-strong)]">In practice</p>
               <h2 className="display vel-skew text-[clamp(2.2rem,4.8vw,4.4rem)] leading-[0.96]" data-split="words" data-split-scroll>
                 Tools & technologies I build with.
               </h2>
               <div className="fx-line mt-6 max-w-sm" />
-            </div>
-            <p className="col-span-12 lg:col-span-5 text-[var(--foreground-muted)] max-w-md lg:justify-self-end text-base sm:text-lg" data-from="right">
+            </motion.div>
+            <motion.p {...fadeProps} className="col-span-12 lg:col-span-5 text-[var(--foreground-muted)] max-w-md lg:justify-self-end text-base sm:text-lg" data-from="right">
               Languages, frameworks, and tools I use across the stack to <span className="accent-word">ship reliable products</span>.
-            </p>
+            </motion.p>
           </div>
 
           <div className="space-y-8 lg:space-y-10">
@@ -870,7 +853,7 @@ export default function HomeExperience({ projects, experiences, certificates, pr
               if (!items.length) return null;
               const from = (["left", "right", "left", "right", "left"] as const)[idx % 5];
               return (
-                <div key={cat} className="grid grid-cols-12 gap-4 lg:gap-6 items-start" data-from={from}>
+                <motion.div key={cat} {...fadeProps} className="grid grid-cols-12 gap-4 lg:gap-6 items-start" data-from={from}>
                   <div className="col-span-12 md:col-span-3 lg:col-span-2 pt-2">
                     <p className="kicker">{techCategories[cat]}</p>
                   </div>
@@ -892,7 +875,7 @@ export default function HomeExperience({ projects, experiences, certificates, pr
                       })}
                     </div>
                   </div>
-                </div>
+                </motion.div>
               );
             })}
           </div>

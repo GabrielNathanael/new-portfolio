@@ -6,6 +6,7 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { usePrefersReducedMotion } from "@/components/motion/usePrefersReducedMotion";
+import { mobileFadeProps, useCoarseMobile } from "@/components/motion/useCoarseMobile";
 import type { Experience } from "@/lib/contentful/types";
 import { TechStack } from "@/components/sections/TechStack";
 import { PageFlowFooter } from "@/components/layout/PageFlowFooter";
@@ -74,6 +75,8 @@ export function AboutPageClient({ photo, resume, currentJobs }: Props) {
     return () => mq.removeEventListener("change", update);
   }, []);
   const canHover = finePointer && !reduceMotion;
+  const coarseMobile = useCoarseMobile();
+  const fadeProps = mobileFadeProps(coarseMobile);
 
   const setupHero = useCallback((api: StoryMotionApi) => {
     const { gsap, q, reduce } = api;
@@ -215,7 +218,7 @@ export function AboutPageClient({ photo, resume, currentJobs }: Props) {
           </section>
 
           {/* Introduction */}
-          <section className="about-intro-stage container-grid" aria-labelledby="portrait-heading">
+          <motion.section {...fadeProps} className="about-intro-stage container-grid" aria-labelledby="portrait-heading">
             <div className="grid grid-cols-12 gap-8 lg:gap-12 items-start">
               <div className="col-span-12 lg:col-span-4">
                 <h2
@@ -313,10 +316,10 @@ export function AboutPageClient({ photo, resume, currentJobs }: Props) {
                 )}
               </div>
             </div>
-          </section>
+          </motion.section>
 
           {/* Approach */}
-          <section className="relative overflow-hidden border-y border-[var(--border)] py-20 sm:py-28" aria-label="My approach">
+          <motion.section {...fadeProps} className="relative overflow-hidden border-y border-[var(--border)] py-20 sm:py-28" aria-label="My approach">
             <div
               className="pointer-events-none absolute -left-[8%] top-[-10%] h-[42vh] w-[42vw] rounded-full blur-3xl opacity-70"
               aria-hidden="true"
@@ -333,7 +336,7 @@ export function AboutPageClient({ photo, resume, currentJobs }: Props) {
               </p>
               <div className="edge-rule mt-9 max-w-sm" />
             </div>
-          </section>
+          </motion.section>
 
           {/* ===== TOOLS ===== */}
           <div className="pt-14 sm:pt-16" aria-label="Tools and stack">
@@ -344,8 +347,8 @@ export function AboutPageClient({ photo, resume, currentJobs }: Props) {
               principle rows reveal together on one shared scroll band while the
               section enters. The full viewport is the STOP; no pin, so scroll
               stays smooth and sections below keep their own animation. */}
-          <section
-           
+          <motion.section
+            {...fadeProps}
             className="container-grid py-10 sm:py-14"
             aria-labelledby="philosophy-heading"
           >
@@ -428,7 +431,7 @@ export function AboutPageClient({ photo, resume, currentJobs }: Props) {
                 })}
               </div>
             </div>
-          </section>
+          </motion.section>
 
 
                     <PageFlowFooter currentHref="/about" />

@@ -6,6 +6,7 @@ import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { AnimatePresence, motion } from "framer-motion";
 import { usePrefersReducedMotion } from "@/components/motion/usePrefersReducedMotion";
+import { mobileFadeProps, useCoarseMobile } from "@/components/motion/useCoarseMobile";
 import { PageFlowFooter } from "@/components/layout/PageFlowFooter";
 import { AtmosphereCanvas } from "@/components/motion/AtmosphereCanvas";
 import {
@@ -149,6 +150,8 @@ export function ProjectPageClient({
   const lastFocusedRef = useRef<HTMLElement | null>(null);
   const prefersReducedMotion = usePrefersReducedMotion();
   const reduceMotion = !!prefersReducedMotion;
+  const coarseMobile = useCoarseMobile();
+  const fadeProps = mobileFadeProps(coarseMobile);
   const safeHighlights = Array.isArray(highlights) ? highlights : [];
   const safeArchive = Array.isArray(archive) ? archive : [];
   const mid = Math.ceil(safeArchive.length / 2);
@@ -420,8 +423,9 @@ export function ProjectPageClient({
                         : "aspect-[16/11] sm:aspect-[16/10]";
 
                     return (
-                      <article
+                      <motion.article
                         key={project.id}
+                        {...fadeProps}
                         id={`highlight-${project.id}`}
                         aria-labelledby={`highlight-title-${project.id}`}
                         data-project-scene={index % 2 === 1 ? "reverse" : "normal"}
@@ -516,7 +520,7 @@ export function ProjectPageClient({
                             </div>
                           </div>
                         </div>
-                      </article>
+                      </motion.article>
                     );
                   })}
                 </section>
@@ -530,7 +534,7 @@ export function ProjectPageClient({
                 >
                   <div className="record-slider-stage">
                     <div className="container w-full">
-                      <div data-record-head className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border)] pb-4 mb-5">
+                      <motion.div {...fadeProps} data-record-head className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border)] pb-4 mb-5">
                         <h2
                           data-split="words"
                           data-split-scroll
@@ -541,7 +545,7 @@ export function ProjectPageClient({
                         <p className="text-label text-[var(--foreground-faint)]">
                           {safeArchive.length} projects
                         </p>
-                      </div>
+                      </motion.div>
                       <div className="record-slider-viewport">
                         <div className="record-slider-track">
                           {archiveRows.map((slide, slideIndex) => (
