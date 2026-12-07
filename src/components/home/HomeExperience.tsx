@@ -468,8 +468,13 @@ export default function HomeExperience({ projects, experiences, certificates, pr
                 .to(q(".hero-band-bottom"), { yPercent: 8, opacity: 0.14, duration: 0.2 }, 0.84);
             }
           }
-          // ===== Parallax depth (scrubbed) =====
-          root.querySelectorAll<HTMLElement>("[data-parallax]").forEach((el) => {
+          // ===== Parallax depth (scrubbed; desktop only) =====
+          // Mobile: nested parallax inside already-translating/clipped
+          // cards (Work media, certificate glass) forces continuous
+          // repaint while scrolling — the main stutter source there.
+          // The reference "message" section has no parallax at all.
+          const parallaxEls = simplifyMotion ? [] as HTMLElement[] : Array.from(root.querySelectorAll<HTMLElement>("[data-parallax]"));
+          parallaxEls.forEach((el) => {
             // Shorter travel on touch/small screens keeps elements inside their
             // sections instead of drifting off-screen at narrow widths.
             const y = parseFloat(el.dataset.parallax || "40");
@@ -490,9 +495,14 @@ export default function HomeExperience({ projects, experiences, certificates, pr
           });
 
           // ===== Flowing scrubbed reveals with direction + clip/mask =====
+          // Mobile follows the contact "message" pattern (the smoothest
+          // section): transform + opacity only, NO clip-path (animating
+          // clip on large cards repaints every frame and reads as the
+          // card being cut mid-scroll), and a shorter band that completes
+          // by top 35% — the reading zone — instead of top 20%.
           root.querySelectorAll<HTMLElement>("[data-from]").forEach((el) => {
             const dir = el.dataset.from || "bottom";
-            const clip = el.dataset.clip || "";
+            const clip = simplifyMotion ? "" : el.dataset.clip || "";
             const from: gsap.TweenVars = { opacity: 0 };
             if (dir === "left") { from.x = -90; from.y = 0; }
             else if (dir === "right") { from.x = 90; from.y = 0; }
@@ -511,8 +521,8 @@ export default function HomeExperience({ projects, experiences, certificates, pr
               ease: "none",
               scrollTrigger: {
                 trigger: el.dataset.trigger ? (root.querySelector(el.dataset.trigger) as HTMLElement) || el : el,
-                start: el.dataset.start || "top 100%",
-                end: el.dataset.end || "top 20%",
+                start: el.dataset.start || (simplifyMotion ? "top 90%" : "top 100%"),
+                end: el.dataset.end || (simplifyMotion ? "top 35%" : "top 20%"),
                 scrub: scrubReveal,
               },
             };
@@ -533,7 +543,7 @@ export default function HomeExperience({ projects, experiences, certificates, pr
             if (!lines.length) return;
             gsap.fromTo(lines, { yPercent: 110, opacity: 0 }, {
               yPercent: 0, opacity: 1, duration: 0.7, stagger: 0.06, ease: "none",
-              scrollTrigger: { trigger: el, start: el.dataset.start || "top 100%", end: el.dataset.end || "top 25%", scrub: scrubReveal },
+              scrollTrigger: { trigger: el, start: el.dataset.start || (simplifyMotion ? "top 90%" : "top 100%"), end: el.dataset.end || (simplifyMotion ? "top 35%" : "top 25%"), scrub: scrubReveal },
             });
           });
         }
