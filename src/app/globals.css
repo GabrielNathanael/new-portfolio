@@ -567,6 +567,16 @@
   .contact-hero [data-hero-el],
   [data-hero-el] { opacity: 1 !important; transform: none !important; filter: none !important; }
 }
+/* Touch/small arrivals (e.g. About right after the vermilion page
+   transition) must show the hero content immediately — never gated on
+   the GSAP intro ticker or a first scroll. Force the same final visible
+   state statically on coarse/small screens; desktop keeps the animated
+   intro and scroll drift. Landing hero uses different classes and is
+   unaffected. */
+@media (max-width: 767px), (pointer: coarse) {
+  [data-hero-title],
+  [data-hero-el] { opacity: 1 !important; transform: none !important; filter: none !important; }
+}
 .page-header { padding-block: clamp(2.5rem, 7vh, 5rem); }
 .section-padding { padding-block: clamp(3rem, 8vh, 6rem); }
 /* At/above Tailwind's `md`, trailing space still respects the safe area so the
