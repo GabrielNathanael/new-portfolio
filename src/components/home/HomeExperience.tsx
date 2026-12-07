@@ -257,7 +257,7 @@ export default function HomeExperience({ projects, experiences, certificates, pr
     const isDarkNow = document.documentElement.classList.contains("dark");
     const lowPower = window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 768;
     const atmosphere = canvasRef.current
-      ? initAtmosphere(canvasRef.current, window.matchMedia("(prefers-reduced-motion: reduce)").matches || lowPower, isDarkNow, lowPower)
+      ? initAtmosphere(canvasRef.current, window.matchMedia("(prefers-reduced-motion: reduce)").matches, isDarkNow, lowPower)
       : { destroy: () => {}, setScroll: (_s: number, _v: number) => {}, setDark: (_d: boolean) => {} };
     atmosphereRef.current = atmosphere;
 
@@ -301,15 +301,12 @@ export default function HomeExperience({ projects, experiences, certificates, pr
 
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const simplifyMotion = window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 768;
-      // Desktop keeps the cinematic scrubbed choreography (numeric scrub =
-      // catch-up smoothing in seconds; `true` would be a direct 1:1 link).
-      // Mobile/coarse gets a different behaviour entirely (see below):
-      // hero entrance and section reveals play on a *time* base once, so a
-      // fast flick cannot compress them away, and no scroll-linked work
-      // (parallax/clip-path) runs continuously on the main thread.
-      const scrubReveal = 1;
-      const scrubHero = 0.85;
-      const scrubParallax = 1;
+      // Flowing-section reveals are deliberately slower than before: a wide
+      // scroll band plus heavier scrub smoothing means each card/row/line
+      // unfolds gradually instead of snapping 0→1 in a few hundred pixels.
+      const scrubReveal = simplifyMotion ? true : 1;
+      const scrubHero = simplifyMotion ? true : 0.85;
+      const scrubParallax = simplifyMotion ? true : 1;
 
       // Lenis only on fine-pointer desktop; touch/small viewports scroll
       // natively so there is no inertia loop fighting the finger.
@@ -396,81 +393,45 @@ export default function HomeExperience({ projects, experiences, certificates, pr
               gsap.set(q(".hero-title"), { y: 50, opacity: 0, ...(simplifyMotion ? {} : { filter: "blur(10px)" }) });
             }
 
-            if (simplifyMotion) {
-              // Mobile/coarse behaviour: the name is identity, so it must
-              // never depend on traversing a scroll band (the mobile hero
-              // band is only ~16svh — one normal flick blows past it).
-              // Entrance plays on a time base on load; decorative bands sit
-              // at their final state, so no scroll-linked JS work runs for
-              // the hero at all. `hero-ready` is added immediately because
-              // the CSS visibility gate would otherwise keep meta/CTA/side
-              // hidden until scroll progress exists.
-              hero.classList.add("hero-ready");
-              gsap.set(q(".hero-band-left"), { xPercent: 0, opacity: 0.28 });
-              gsap.set(q(".hero-band-right"), { xPercent: 0, opacity: 0.28 });
-              gsap.set(q(".hero-band-top"), { yPercent: 0, opacity: 0.2 });
-              gsap.set(q(".hero-band-bottom"), { yPercent: 0, opacity: 0.2 });
-              gsap.to(q(".hero-bg-wash"), { opacity: 0.42, scale: 1.04, duration: 1.4, ease: "power2.out" });
+            const syncInteractive = () => {
+              const p = heroTl?.scrollTrigger?.progress ?? 0;
+              hero.classList.toggle("hero-ready", p >= 0.08);
+            };
+            const heroTl = gsap.timeline({
+              defaults: { ease: "none" },
+              scrollTrigger: {
+                trigger: hero, start: "top top", end: "bottom bottom", scrub: scrubHero,
+                onUpdate: syncInteractive, onRefresh: syncInteractive,
+              },
+            });
+            heroTl
+              .to(q(".scroll-cue"), { opacity: 0, y: 14, duration: 0.1 }, 0.04)
+              .to(q(".hero-bg-wash"), { opacity: 0.5, scale: 1, duration: 0.34 }, 0)
+              .to(q(".hero-band-left"), { xPercent: 0, opacity: 0.32, duration: 0.32 }, 0.04)
+              .to(q(".hero-band-right"), { xPercent: 0, opacity: 0.32, duration: 0.32 }, 0.08)
+              .to(q(".hero-band-top"), { yPercent: 0, opacity: 0.24, duration: 0.32 }, 0.4)
+              .to(q(".hero-band-bottom"), { yPercent: 0, opacity: 0.24, duration: 0.32 }, 0.46);
 
-              if (titleWords.length) {
-                gsap.to(titleWords, { yPercent: 0, opacity: 1, duration: 0.85, stagger: 0.09, delay: 0.15, ease: "power3.out" });
-              } else if (titleLines.length) {
-                gsap.to(titleLines, { yPercent: 0, opacity: 1, duration: 0.85, stagger: 0.12, delay: 0.15, ease: "power3.out" });
-              } else {
-                gsap.to(q(".hero-title"), { y: 0, opacity: 1, duration: 0.85, delay: 0.15, ease: "power3.out" });
-              }
-              gsap.to(q(".hero-meta"), { y: 0, opacity: 1, duration: 0.7, delay: 0.55, ease: "power3.out" });
-              gsap.to(q(".hero-side"), { x: 0, opacity: 1, clipPath: "inset(0% 0% 0% 0% round 22px)", duration: 0.8, delay: 0.65, ease: "power3.out" });
-              gsap.to(q(".hero-cta"), { y: 0, opacity: 1, duration: 0.7, delay: 0.85, ease: "power3.out" });
+            if (titleWords.length) {
+              heroTl.to(titleWords, { yPercent: 0, opacity: 1, ...(simplifyMotion ? {} : { filter: "blur(0px)" }), stagger: 0.02, duration: 0.42 }, 0.1);
+            } else if (titleLines.length) {
+              heroTl.to(titleLines, { yPercent: 0, opacity: 1, ...(simplifyMotion ? {} : { filter: "blur(0px)" }), stagger: 0.05, duration: 0.4 }, 0.1);
             } else {
-              // Desktop behaviour: pinned scrubbed signature, but the title
-              // (and all hero content) completes in roughly the first half
-              // of the timeline so even a fast trackpad flick or PageDown
-              // cannot skip the name entirely at 180svh.
-              const syncInteractive = () => {
-                const p = heroTl?.scrollTrigger?.progress ?? 0;
-                hero.classList.toggle("hero-ready", p >= 0.08);
-              };
-              const heroTl = gsap.timeline({
-                defaults: { ease: "none" },
-                scrollTrigger: {
-                  trigger: hero, start: "top top", end: "bottom bottom", scrub: scrubHero,
-                  onUpdate: syncInteractive, onRefresh: syncInteractive,
-                },
-              });
-              heroTl
-                .to(q(".scroll-cue"), { opacity: 0, y: 14, duration: 0.08 }, 0.02)
-                .to(q(".hero-bg-wash"), { opacity: 0.5, scale: 1, duration: 0.3 }, 0)
-                .to(q(".hero-band-left"), { xPercent: 0, opacity: 0.32, duration: 0.28 }, 0.02)
-                .to(q(".hero-band-right"), { xPercent: 0, opacity: 0.32, duration: 0.28 }, 0.05)
-                .to(q(".hero-band-top"), { yPercent: 0, opacity: 0.24, duration: 0.28 }, 0.26)
-                .to(q(".hero-band-bottom"), { yPercent: 0, opacity: 0.24, duration: 0.28 }, 0.3);
-
-              if (titleWords.length) {
-                heroTl.to(titleWords, { yPercent: 0, opacity: 1, filter: "blur(0px)", stagger: 0.02, duration: 0.28 }, 0.06);
-              } else if (titleLines.length) {
-                heroTl.to(titleLines, { yPercent: 0, opacity: 1, filter: "blur(0px)", stagger: 0.04, duration: 0.28 }, 0.06);
-              } else {
-                heroTl.to(q(".hero-title"), { y: 0, opacity: 1, filter: "blur(0px)", duration: 0.28 }, 0.06);
-              }
-              heroTl
-                .to(q(".hero-side"), { x: 0, opacity: 1, clipPath: "inset(0% 0% 0% 0% round 22px)", duration: 0.26 }, 0.2)
-                .to(q(".hero-meta"), { y: 0, opacity: 1, duration: 0.22 }, 0.22)
-                .to(q(".hero-cta"), { y: 0, opacity: 1, duration: 0.2 }, 0.32)
-                .to(q(".hero-bg-wash"), { scale: 1.08, opacity: 0.42, duration: 0.24 }, 0.62)
-                .to(q(".hero-band-left"), { xPercent: -6, opacity: 0.24, duration: 0.22 }, 0.66)
-                .to(q(".hero-band-right"), { xPercent: 6, opacity: 0.24, duration: 0.22 }, 0.7)
-                .to(q(".hero-stage-inner"), { yPercent: -10, scale: 0.982, opacity: 0.88, duration: 0.28 }, 0.74)
-                .to(q(".hero-band-top"), { yPercent: -8, opacity: 0.14, duration: 0.2 }, 0.8)
-                .to(q(".hero-band-bottom"), { yPercent: 8, opacity: 0.14, duration: 0.2 }, 0.84);
+              heroTl.to(q(".hero-title"), { y: 0, opacity: 1, ...(simplifyMotion ? {} : { filter: "blur(0px)" }), duration: 0.4 }, 0.1);
             }
+            heroTl
+              .to(q(".hero-meta"), { y: 0, opacity: 1, duration: 0.26 }, 0.34)
+              .to(q(".hero-side"), { x: 0, opacity: 1, clipPath: "inset(0% 0% 0% 0% round 22px)", duration: 0.3 }, 0.3)
+              .to(q(".hero-cta"), { y: 0, opacity: 1, duration: 0.24 }, 0.44)
+              .to(q(".hero-bg-wash"), { scale: 1.08, opacity: 0.42, duration: 0.24 }, 0.62)
+              .to(q(".hero-band-left"), { xPercent: -6, opacity: 0.24, duration: 0.22 }, 0.66)
+              .to(q(".hero-band-right"), { xPercent: 6, opacity: 0.24, duration: 0.22 }, 0.7)
+              .to(q(".hero-stage-inner"), { yPercent: -10, scale: 0.982, opacity: 0.88, duration: 0.28 }, 0.74)
+              .to(q(".hero-band-top"), { yPercent: -8, opacity: 0.14, duration: 0.2 }, 0.8)
+              .to(q(".hero-band-bottom"), { yPercent: 8, opacity: 0.14, duration: 0.2 }, 0.84);
           }
-          // ===== Parallax depth (scrubbed, desktop only) =====
-          // On mobile every parallax element is continuous scroll-linked
-          // main-thread work moving against momentum scrolling — a direct
-          // source of the shaky feel. Skip it entirely on coarse/small.
-          const parallaxEls = simplifyMotion ? [] as HTMLElement[] : Array.from(root.querySelectorAll<HTMLElement>("[data-parallax]"));
-          parallaxEls.forEach((el) => {
+          // ===== Parallax depth (scrubbed) =====
+          root.querySelectorAll<HTMLElement>("[data-parallax]").forEach((el) => {
             // Shorter travel on touch/small screens keeps elements inside their
             // sections instead of drifting off-screen at narrow widths.
             const y = parseFloat(el.dataset.parallax || "40");
@@ -490,20 +451,16 @@ export default function HomeExperience({ projects, experiences, certificates, pr
             );
           });
 
-          // ===== Flowing reveals with direction (+ clip/mask on desktop) =====
-          // Desktop: scrubbed over a wide band. Mobile/coarse: play once on
-          // a time base (transform + opacity only, shorter travel, no
-          // clip-path paint) so a fast flick cannot compress the reveal
-          // away and no continuous scroll-linked work runs.
+          // ===== Flowing scrubbed reveals with direction + clip/mask =====
           root.querySelectorAll<HTMLElement>("[data-from]").forEach((el) => {
             const dir = el.dataset.from || "bottom";
-            const clip = simplifyMotion ? "" : el.dataset.clip || "";
+            const clip = el.dataset.clip || "";
             const from: gsap.TweenVars = { opacity: 0 };
-            if (dir === "left") { from.x = simplifyMotion ? -40 : -90; from.y = 0; }
-            else if (dir === "right") { from.x = simplifyMotion ? 40 : 90; from.y = 0; }
-            else if (dir === "top") { from.x = 0; from.y = simplifyMotion ? -36 : -70; }
-            else if (dir === "bottom") { from.x = 0; from.y = simplifyMotion ? 36 : 70; }
-            else if (dir === "scale") { from.scale = simplifyMotion ? 0.96 : 0.92; from.y = simplifyMotion ? 16 : 30; }
+            if (dir === "left") { from.x = -90; from.y = 0; }
+            else if (dir === "right") { from.x = 90; from.y = 0; }
+            else if (dir === "top") { from.x = 0; from.y = -70; }
+            else if (dir === "bottom") { from.x = 0; from.y = 70; }
+            else if (dir === "scale") { from.scale = 0.92; from.y = 30; }
 
             if (clip === "left") from.clipPath = "inset(0% 100% 0% 0% round 22px)";
             else if (clip === "right") from.clipPath = "inset(0% 0% 0% 100% round 22px)";
@@ -511,27 +468,11 @@ export default function HomeExperience({ projects, experiences, certificates, pr
             else if (clip === "bottom") from.clipPath = "inset(100% 0% 0% 0% round 22px)";
             else if (clip === "center") from.clipPath = "inset(18% 18% 18% 18% round 22px)";
 
-            const triggerEl = el.dataset.trigger ? (root.querySelector(el.dataset.trigger) as HTMLElement) || el : el;
-
-            if (simplifyMotion) {
-              gsap.fromTo(el, from, {
-                opacity: 1, x: 0, y: 0, scale: 1,
-                duration: 0.85, ease: "power3.out",
-                scrollTrigger: {
-                  trigger: triggerEl,
-                  start: el.dataset.start || "top 92%",
-                  toggleActions: "play none none none",
-                  once: true,
-                },
-              });
-              return;
-            }
-
             const to: gsap.TweenVars = {
               opacity: 1, x: 0, y: 0, scale: 1,
               ease: "none",
               scrollTrigger: {
-                trigger: triggerEl,
+                trigger: el.dataset.trigger ? (root.querySelector(el.dataset.trigger) as HTMLElement) || el : el,
                 start: el.dataset.start || "top 100%",
                 end: el.dataset.end || "top 20%",
                 scrub: scrubReveal,
@@ -542,34 +483,20 @@ export default function HomeExperience({ projects, experiences, certificates, pr
             gsap.fromTo(el, from, to);
           });
 
-          // Section headings / fx lines (mobile: play once on a time base)
+          // Section headings / fx lines
           root.querySelectorAll<HTMLElement>(".fx-line").forEach((el) => {
-            if (simplifyMotion) {
-              gsap.fromTo(el, { scaleX: 0, opacity: 0.2 }, {
-                scaleX: 1, opacity: 1, duration: 0.9, ease: "power3.out",
-                scrollTrigger: { trigger: el, start: "top 92%", toggleActions: "play none none none", once: true },
-              });
-            } else {
-              gsap.fromTo(el, { scaleX: 0, opacity: 0.2 }, { scaleX: 1, opacity: 1, ease: "none", scrollTrigger: { trigger: el, start: "top 100%", end: "top 35%", scrub: scrubReveal } });
-            }
+            gsap.fromTo(el, { scaleX: 0, opacity: 0.2 }, { scaleX: 1, opacity: 1, ease: "none", scrollTrigger: { trigger: el, start: "top 100%", end: "top 35%", scrub: scrubReveal } });
           });
 
-          // Kinetic split lines in flowing sections (hero handled above)
+          // Kinetic split lines in flowing sections (hero is driven by its pinned timeline)
           root.querySelectorAll<HTMLElement>("[data-split-scroll]").forEach((el) => {
             if (el.closest(".hero-pin")) return;
             const lines = el.querySelectorAll<HTMLElement>(".line, .word");
             if (!lines.length) return;
-            if (simplifyMotion) {
-              gsap.fromTo(lines, { yPercent: 110, opacity: 0 }, {
-                yPercent: 0, opacity: 1, duration: 0.7, stagger: 0.06, ease: "power3.out",
-                scrollTrigger: { trigger: el, start: el.dataset.start || "top 92%", toggleActions: "play none none none", once: true },
-              });
-            } else {
-              gsap.fromTo(lines, { yPercent: 110, opacity: 0 }, {
-                yPercent: 0, opacity: 1, duration: 0.7, stagger: 0.06, ease: "none",
-                scrollTrigger: { trigger: el, start: el.dataset.start || "top 100%", end: el.dataset.end || "top 25%", scrub: scrubReveal },
-              });
-            }
+            gsap.fromTo(lines, { yPercent: 110, opacity: 0 }, {
+              yPercent: 0, opacity: 1, duration: 0.7, stagger: 0.06, ease: "none",
+              scrollTrigger: { trigger: el, start: el.dataset.start || "top 100%", end: el.dataset.end || "top 25%", scrub: scrubReveal },
+            });
           });
         }
       }, root);
@@ -906,7 +833,7 @@ export default function HomeExperience({ projects, experiences, certificates, pr
                         return (
                           <div
                             key={tech.name}
-                            className="group inline-flex items-center gap-2.5 rounded-full border border-[var(--border)] bg-[color-mix(in srgb, var(--background) 60%, transparent)] px-3.5 py-2 sm:px-4 sm:py-2.5 transition-transform duration-300 ease-out hover:-translate-y-1"
+                            className="group inline-flex items-center gap-2.5 rounded-full border border-[var(--border)] bg-[color-mix(in srgb, var(--background) 60%, transparent)] px-3.5 py-2 sm:px-4 sm:py-2.5 backdrop-blur-sm transition-transform duration-300 ease-out hover:-translate-y-1"
                           >
                             <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--surface-raised)] border border-[var(--border)] text-[var(--foreground)]">
                               <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />

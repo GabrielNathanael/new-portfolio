@@ -47,12 +47,9 @@ export function useStoryMotion(
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const coarse = window.matchMedia("(pointer: coarse)").matches;
     const simplify = coarse || window.innerWidth < 768;
-    // Numeric scrub = catch-up smoothing in seconds (`true` would be a
-    // direct 1:1 link). Shared reveals below play once on a time base for
-    // coarse/small screens; these values remain for bespoke onSetup scenes.
-    const scrubReveal = simplify ? 1 : 0.6;
-    const scrubHero = simplify ? 0.6 : 0.6;
-    const scrubParallax: number | boolean = simplify ? 0.6 : 0.6;
+    const scrubReveal = simplify ? 0.3 : 0.6;
+    const scrubHero = simplify ? 0.35 : 0.6;
+    const scrubParallax: number | boolean = simplify ? 0.2 : 0.6;
 
     if (!registered) {
       gsap.registerPlugin(ScrollTrigger, SplitText);
@@ -170,10 +167,8 @@ export function useStoryMotion(
           };
         }
 
-        // --- Parallax depth (desktop only; scroll-linked main-thread work
-        // on mobile is a direct source of shaky momentum scrolling) ---
-        const parallaxEls = simplify ? [] as HTMLElement[] : gsap.utils.toArray<HTMLElement>("[data-parallax]", root);
-        parallaxEls.forEach((el) => {
+        // --- Parallax depth ---
+        gsap.utils.toArray<HTMLElement>("[data-parallax]", root).forEach((el) => {
           const y = parseFloat(el.dataset.parallax || "40");
           gsap.fromTo(
             el,
@@ -194,39 +189,19 @@ export function useStoryMotion(
         // --- Directional, clip-masked reveals ---
         gsap.utils.toArray<HTMLElement>("[data-from]", root).forEach((el) => {
           const dir = el.dataset.from || "bottom";
-          const clip = simplify ? "" : el.dataset.clip || "";
+          const clip = el.dataset.clip || "";
           const from: gsap.TweenVars = { opacity: 0 };
-          if (dir === "left") { from.x = simplify ? -40 : -90; from.y = 0; }
-          else if (dir === "right") { from.x = simplify ? 40 : 90; from.y = 0; }
-          else if (dir === "top") { from.x = 0; from.y = simplify ? -36 : -70; }
-          else if (dir === "bottom") { from.x = 0; from.y = simplify ? 36 : 70; }
-          else if (dir === "scale") { from.scale = simplify ? 0.96 : 0.92; from.y = simplify ? 16 : 30; }
+          if (dir === "left") { from.x = -90; from.y = 0; }
+          else if (dir === "right") { from.x = 90; from.y = 0; }
+          else if (dir === "top") { from.x = 0; from.y = -70; }
+          else if (dir === "bottom") { from.x = 0; from.y = 70; }
+          else if (dir === "scale") { from.scale = 0.92; from.y = 30; }
 
           if (clip === "left") from.clipPath = "inset(0% 100% 0% 0% round 18px)";
           else if (clip === "right") from.clipPath = "inset(0% 0% 0% 100% round 18px)";
           else if (clip === "top") from.clipPath = "inset(0% 0% 100% 0% round 18px)";
           else if (clip === "bottom") from.clipPath = "inset(100% 0% 0% 0% round 18px)";
           else if (clip === "center") from.clipPath = "inset(16% 16% 16% 16% round 18px)";
-
-          const triggerEl = el.dataset.trigger
-            ? (root.querySelector(el.dataset.trigger) as HTMLElement) || el
-            : el;
-
-          if (simplify) {
-            // Time-based play-once reveal: scroll velocity cannot compress
-            // it away, and no clip-path paint runs on touch devices.
-            gsap.fromTo(el, from, {
-              opacity: 1, x: 0, y: 0, scale: 1,
-              duration: 0.85, ease: "power3.out",
-              scrollTrigger: {
-                trigger: triggerEl,
-                start: el.dataset.start || "top 90%",
-                toggleActions: "play none none none",
-                once: true,
-              },
-            });
-            return;
-          }
 
           const to: gsap.TweenVars = {
             opacity: 1,
@@ -235,7 +210,9 @@ export function useStoryMotion(
             scale: 1,
             ease: "none",
             scrollTrigger: {
-              trigger: triggerEl,
+              trigger: el.dataset.trigger
+                ? root.querySelector(el.dataset.trigger) || el
+                : el,
               start: el.dataset.start || "top 88%",
               end: el.dataset.end || "top 35%",
               scrub: scrubReveal,
@@ -245,15 +222,8 @@ export function useStoryMotion(
           gsap.fromTo(el, from, to);
         });
 
-        // --- Expanding rules (mobile: play once on a time base) ---
+        // --- Expanding rules ---
         gsap.utils.toArray<HTMLElement>(".fx-line", root).forEach((el) => {
-          if (simplify) {
-            gsap.fromTo(el, { scaleX: 0, opacity: 0.2 }, {
-              scaleX: 1, opacity: 1, duration: 0.9, ease: "power3.out",
-              scrollTrigger: { trigger: el, start: "top 90%", toggleActions: "play none none none", once: true },
-            });
-            return;
-          }
           gsap.fromTo(
             el,
             { scaleX: 0, opacity: 0.2 },
@@ -276,18 +246,6 @@ export function useStoryMotion(
           if (el.closest("[data-page-hero]")) return;
           const lines = el.querySelectorAll<HTMLElement>(".line, .word");
           if (!lines.length) return;
-          if (simplify) {
-            gsap.fromTo(lines, { yPercent: 110, opacity: 0 }, {
-              yPercent: 0, opacity: 1, duration: 0.7, stagger: 0.05, ease: "power3.out",
-              scrollTrigger: {
-                trigger: el,
-                start: el.dataset.start || "top 90%",
-                toggleActions: "play none none none",
-                once: true,
-              },
-            });
-            return;
-          }
           gsap.fromTo(
             lines,
             { yPercent: 110, opacity: 0 },

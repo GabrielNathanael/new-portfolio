@@ -149,11 +149,7 @@
   * { margin: 0; }
   html { background: var(--background); color: var(--foreground); overflow-x: clip; }
   body {
-    /* Stable small-viewport height: dvh changes as mobile browser chrome
-       shows/hides mid-scroll, which shifts layout under the user's finger.
-       Sections in normal flow use svh; dvh stays reserved for fixed
-       overlays that must exactly fill the visible area. */
-    min-height: 100svh;
+    min-height: 100dvh;
     font-family: var(--font-body);
     font-size: clamp(1rem, 0.98rem + 0.2vw, 1.125rem);
     line-height: 1.6;
@@ -200,11 +196,9 @@
    iGPU re-rasterizes them every frame (measured 37ms vs 11ms on dGPU). */
 .hero-bg-wash, .hero-band-left, .hero-band-right, .hero-band-top, .hero-band-bottom { will-change: transform, opacity; }
 .scroll-cue { z-index: 5; }
-/* Desktop: "Glimpse first, story on scroll" — the pinned scrubbed timeline
-   reveals the title words / meta / side. Mobile/coarse: the same elements
-   are revealed by a time-based entrance on load instead (see hero-ready
-   added immediately there), so identity never depends on scroll distance.
-   Reduced-motion opts out and shows everything at once. */
+/* "Glimpse first, story on scroll": the hero is genuinely empty before any
+   scrolling. GSAP reveals the title words / meta / side from the pinned,
+   scrubbed timeline. Reduced-motion opts out and shows everything at once. */
 .hero-title, .hero-meta, .hero-cta, .hero-side { opacity: 0; }
 /* Hidden content must not be clickable or tabbable until it is revealed. */
 .hero-meta, .hero-cta, .hero-side { visibility: hidden; pointer-events: none; }
@@ -617,19 +611,6 @@
   border-radius: var(--radius-lg);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-}
-/* Coarse/small viewports: backdrop blur is recomputed over scrolling
-   content every frame and is a classic low-end GPU jank source. Swap it
-   for a more opaque solid tint (looks near-identical on a light theme)
-   and drop permanent will-change layers that no longer animate there. */
-@media (max-width: 767px), (pointer: coarse) {
-  .glass {
-    background: color-mix(in srgb, var(--background) 84%, transparent);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-  .hero-bg-wash, .hero-band-left, .hero-band-right, .hero-band-top, .hero-band-bottom { will-change: auto; }
-  .blur-3xl { filter: none; }
 }
 .panel {
   background: color-mix(in srgb, var(--surface) 50%, transparent);
