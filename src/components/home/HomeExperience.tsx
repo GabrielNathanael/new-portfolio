@@ -304,9 +304,15 @@ export default function HomeExperience({ projects, experiences, certificates, pr
       // Flowing-section reveals are deliberately slower than before: a wide
       // scroll band plus heavier scrub smoothing means each card/row/line
       // unfolds gradually instead of snapping 0→1 in a few hundred pixels.
-      const scrubReveal = simplifyMotion ? true : 1;
-      const scrubHero = simplifyMotion ? true : 0.85;
-      const scrubParallax = simplifyMotion ? true : 1;
+      // Mobile scrub uses a numeric catch-up instead of `true` (direct
+      // 1:1): touch scroll events arrive sparsely while the finger is
+      // down (compositor scrolling), so a direct link updates in visible
+      // steps — most noticeable when scrolling back up. The numeric
+      // smoothing interpolates between those sparse updates. Behaviour
+      // stays fully scrubbed/reversible; only the stepping is removed.
+      const scrubReveal = simplifyMotion ? 0.8 : 1;
+      const scrubHero = simplifyMotion ? 0.8 : 0.85;
+      const scrubParallax = simplifyMotion ? 0.8 : 1;
 
       // Lenis only on fine-pointer desktop; touch/small viewports scroll
       // natively so there is no inertia loop fighting the finger.
@@ -393,42 +399,74 @@ export default function HomeExperience({ projects, experiences, certificates, pr
               gsap.set(q(".hero-title"), { y: 50, opacity: 0, ...(simplifyMotion ? {} : { filter: "blur(10px)" }) });
             }
 
-            const syncInteractive = () => {
-              const p = heroTl?.scrollTrigger?.progress ?? 0;
-              hero.classList.toggle("hero-ready", p >= 0.08);
-            };
-            const heroTl = gsap.timeline({
-              defaults: { ease: "none" },
-              scrollTrigger: {
-                trigger: hero, start: "top top", end: "bottom bottom", scrub: scrubHero,
-                onUpdate: syncInteractive, onRefresh: syncInteractive,
-              },
-            });
-            heroTl
-              .to(q(".scroll-cue"), { opacity: 0, y: 14, duration: 0.1 }, 0.04)
-              .to(q(".hero-bg-wash"), { opacity: 0.5, scale: 1, duration: 0.34 }, 0)
-              .to(q(".hero-band-left"), { xPercent: 0, opacity: 0.32, duration: 0.32 }, 0.04)
-              .to(q(".hero-band-right"), { xPercent: 0, opacity: 0.32, duration: 0.32 }, 0.08)
-              .to(q(".hero-band-top"), { yPercent: 0, opacity: 0.24, duration: 0.32 }, 0.4)
-              .to(q(".hero-band-bottom"), { yPercent: 0, opacity: 0.24, duration: 0.32 }, 0.46);
+            if (simplifyMotion) {
+              // Mobile/coarse only: entrance plays on a time base on load,
+              // exactly like the inner pages' heroes do after a page
+              // transition. The scrubbed version gated all content behind
+              // scroll progress over a ~16svh band, which meant: empty
+              // hero on arrival, the name hiding again when scrolling back
+              // to the top, and choppy stepped updates while the finger is
+              // still dragging (sparse touch scroll events). Decorative
+              // bands sit at their final state; no scroll-linked work runs
+              // for the hero. `hero-ready` is added immediately because the
+              // CSS visibility gate would otherwise keep meta/CTA/side
+              // hidden until scroll progress exists. Desktop keeps the
+              // original pinned scrubbed timeline below, untouched.
+              hero.classList.add("hero-ready");
+              gsap.set(q(".hero-band-left"), { xPercent: 0, opacity: 0.28 });
+              gsap.set(q(".hero-band-right"), { xPercent: 0, opacity: 0.28 });
+              gsap.set(q(".hero-band-top"), { yPercent: 0, opacity: 0.2 });
+              gsap.set(q(".hero-band-bottom"), { yPercent: 0, opacity: 0.2 });
+              gsap.to(q(".hero-bg-wash"), { opacity: 0.42, scale: 1.04, duration: 1.4, ease: "power2.out" });
 
-            if (titleWords.length) {
-              heroTl.to(titleWords, { yPercent: 0, opacity: 1, ...(simplifyMotion ? {} : { filter: "blur(0px)" }), stagger: 0.02, duration: 0.42 }, 0.1);
-            } else if (titleLines.length) {
-              heroTl.to(titleLines, { yPercent: 0, opacity: 1, ...(simplifyMotion ? {} : { filter: "blur(0px)" }), stagger: 0.05, duration: 0.4 }, 0.1);
+              if (titleWords.length) {
+                gsap.to(titleWords, { yPercent: 0, opacity: 1, duration: 0.85, stagger: 0.09, delay: 0.15, ease: "power3.out" });
+              } else if (titleLines.length) {
+                gsap.to(titleLines, { yPercent: 0, opacity: 1, duration: 0.85, stagger: 0.12, delay: 0.15, ease: "power3.out" });
+              } else {
+                gsap.to(q(".hero-title"), { y: 0, opacity: 1, duration: 0.85, delay: 0.15, ease: "power3.out" });
+              }
+              gsap.to(q(".hero-meta"), { y: 0, opacity: 1, duration: 0.7, delay: 0.55, ease: "power3.out" });
+              gsap.to(q(".hero-side"), { x: 0, opacity: 1, clipPath: "inset(0% 0% 0% 0% round 22px)", duration: 0.8, delay: 0.65, ease: "power3.out" });
+              gsap.to(q(".hero-cta"), { y: 0, opacity: 1, duration: 0.7, delay: 0.85, ease: "power3.out" });
             } else {
-              heroTl.to(q(".hero-title"), { y: 0, opacity: 1, ...(simplifyMotion ? {} : { filter: "blur(0px)" }), duration: 0.4 }, 0.1);
+              const syncInteractive = () => {
+                const p = heroTl?.scrollTrigger?.progress ?? 0;
+                hero.classList.toggle("hero-ready", p >= 0.08);
+              };
+              const heroTl = gsap.timeline({
+                defaults: { ease: "none" },
+                scrollTrigger: {
+                  trigger: hero, start: "top top", end: "bottom bottom", scrub: scrubHero,
+                  onUpdate: syncInteractive, onRefresh: syncInteractive,
+                },
+              });
+              heroTl
+                .to(q(".scroll-cue"), { opacity: 0, y: 14, duration: 0.1 }, 0.04)
+                .to(q(".hero-bg-wash"), { opacity: 0.5, scale: 1, duration: 0.34 }, 0)
+                .to(q(".hero-band-left"), { xPercent: 0, opacity: 0.32, duration: 0.32 }, 0.04)
+                .to(q(".hero-band-right"), { xPercent: 0, opacity: 0.32, duration: 0.32 }, 0.08)
+                .to(q(".hero-band-top"), { yPercent: 0, opacity: 0.24, duration: 0.32 }, 0.4)
+                .to(q(".hero-band-bottom"), { yPercent: 0, opacity: 0.24, duration: 0.32 }, 0.46);
+
+              if (titleWords.length) {
+                heroTl.to(titleWords, { yPercent: 0, opacity: 1, filter: "blur(0px)", stagger: 0.02, duration: 0.42 }, 0.1);
+              } else if (titleLines.length) {
+                heroTl.to(titleLines, { yPercent: 0, opacity: 1, filter: "blur(0px)", stagger: 0.05, duration: 0.4 }, 0.1);
+              } else {
+                heroTl.to(q(".hero-title"), { y: 0, opacity: 1, filter: "blur(0px)", duration: 0.4 }, 0.1);
+              }
+              heroTl
+                .to(q(".hero-meta"), { y: 0, opacity: 1, duration: 0.26 }, 0.34)
+                .to(q(".hero-side"), { x: 0, opacity: 1, clipPath: "inset(0% 0% 0% 0% round 22px)", duration: 0.3 }, 0.3)
+                .to(q(".hero-cta"), { y: 0, opacity: 1, duration: 0.24 }, 0.44)
+                .to(q(".hero-bg-wash"), { scale: 1.08, opacity: 0.42, duration: 0.24 }, 0.62)
+                .to(q(".hero-band-left"), { xPercent: -6, opacity: 0.24, duration: 0.22 }, 0.66)
+                .to(q(".hero-band-right"), { xPercent: 6, opacity: 0.24, duration: 0.22 }, 0.7)
+                .to(q(".hero-stage-inner"), { yPercent: -10, scale: 0.982, opacity: 0.88, duration: 0.28 }, 0.74)
+                .to(q(".hero-band-top"), { yPercent: -8, opacity: 0.14, duration: 0.2 }, 0.8)
+                .to(q(".hero-band-bottom"), { yPercent: 8, opacity: 0.14, duration: 0.2 }, 0.84);
             }
-            heroTl
-              .to(q(".hero-meta"), { y: 0, opacity: 1, duration: 0.26 }, 0.34)
-              .to(q(".hero-side"), { x: 0, opacity: 1, clipPath: "inset(0% 0% 0% 0% round 22px)", duration: 0.3 }, 0.3)
-              .to(q(".hero-cta"), { y: 0, opacity: 1, duration: 0.24 }, 0.44)
-              .to(q(".hero-bg-wash"), { scale: 1.08, opacity: 0.42, duration: 0.24 }, 0.62)
-              .to(q(".hero-band-left"), { xPercent: -6, opacity: 0.24, duration: 0.22 }, 0.66)
-              .to(q(".hero-band-right"), { xPercent: 6, opacity: 0.24, duration: 0.22 }, 0.7)
-              .to(q(".hero-stage-inner"), { yPercent: -10, scale: 0.982, opacity: 0.88, duration: 0.28 }, 0.74)
-              .to(q(".hero-band-top"), { yPercent: -8, opacity: 0.14, duration: 0.2 }, 0.8)
-              .to(q(".hero-band-bottom"), { yPercent: 8, opacity: 0.14, duration: 0.2 }, 0.84);
           }
           // ===== Parallax depth (scrubbed) =====
           root.querySelectorAll<HTMLElement>("[data-parallax]").forEach((el) => {
@@ -586,7 +624,7 @@ export default function HomeExperience({ projects, experiences, certificates, pr
             <div className="hero-band-bottom absolute right-[18%] bottom-[-10%] h-[24vh] w-[36vw] rounded-full" aria-hidden="true"
               style={{ background: "radial-gradient(circle, color-mix(in srgb, var(--background) 40%, transparent), transparent 70%)" }} />
 
-            <div className="container relative h-full flex items-start pt-6 pb-16 sm:pt-12 sm:pb-28 lg:items-center lg:py-0">
+            <div className="container relative h-full flex items-start pt-6 pb-24 sm:pt-12 sm:pb-28 lg:items-center lg:py-0">
               <div className="grid grid-cols-12 gap-5 sm:gap-6 lg:gap-10 items-start lg:items-end w-full">
                 <div className="col-span-12 min-w-0 lg:col-span-7">
                   <h1 className="hero-title display vel-skew text-[clamp(2.45rem,10.5vw,8.5rem)] leading-[0.94] sm:leading-[0.96] mt-0 sm:mt-2 lg:mt-20" data-split="words">
@@ -607,7 +645,7 @@ export default function HomeExperience({ projects, experiences, certificates, pr
                   </div>
 
                   <div className="hero-cta mt-6 sm:mt-8 flex flex-col sm:flex-row sm:flex-wrap gap-3">
-                    <Link href="#work" className="btn btn-primary w-full sm:w-auto justify-center">Explore the work</Link>
+                    <Link href="/project" className="btn btn-primary w-full sm:w-auto justify-center">Explore the work</Link>
                     <Link href="/contact" className="btn btn-ghost w-full sm:w-auto justify-center">Start a conversation</Link>
                   </div>
                 </div>

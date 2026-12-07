@@ -33,10 +33,21 @@ export function PageTransition({ children }: PageTransitionProps) {
   const navigating = useRef(false);
   const safety = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  /* Reveal only AFTER the new route has committed (i.e. after scroll reset). */
+  /* Reveal only AFTER the new route has committed (i.e. after scroll reset).
+     Push navigations also enforce an instant top reset here, before the
+     overlay lifts: on touch devices native momentum/reported scroll can
+     otherwise carry the old page's offset into the new page, landing the
+     reader mid-page (hero already scrolled past) instead of at its top.
+     Scoped to link pushes via `resetTopOnReveal` — back/forward scroll
+     restoration (no push) is left alone, as are hash targets. */
+  const resetTopOnReveal = useRef(false);
   const reveal = useCallback(() => {
     if (!pending.current) return;
     pending.current = false;
+    if (resetTopOnReveal.current) {
+      resetTopOnReveal.current = false;
+      window.scrollTo(0, 0);
+    }
     if (safety.current) clearTimeout(safety.current);
     setRevealing(true);
     controls
@@ -63,6 +74,7 @@ export function PageTransition({ children }: PageTransitionProps) {
         .start({ scaleY: 1, opacity: 1, transition: { duration: COVER_S, ease: EASE } })
         .then(() => {
           pending.current = true;
+          resetTopOnReveal.current = !href.includes("#");
           router.push(href);
           // Defensive: never leave the screen covered if pathname never changes.
           safety.current = setTimeout(reveal, 1500);

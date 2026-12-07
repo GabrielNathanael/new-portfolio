@@ -196,9 +196,11 @@
    iGPU re-rasterizes them every frame (measured 37ms vs 11ms on dGPU). */
 .hero-bg-wash, .hero-band-left, .hero-band-right, .hero-band-top, .hero-band-bottom { will-change: transform, opacity; }
 .scroll-cue { z-index: 5; }
-/* "Glimpse first, story on scroll": the hero is genuinely empty before any
-   scrolling. GSAP reveals the title words / meta / side from the pinned,
-   scrubbed timeline. Reduced-motion opts out and shows everything at once. */
+/* Desktop: "Glimpse first, story on scroll" — the pinned scrubbed timeline
+   reveals the title words / meta / side. Mobile/coarse: same elements are
+   revealed by a time-based entrance on load (hero-ready added immediately
+   in JS), matching the inner pages after a transition — no empty hero and
+   no scroll-gated name. Reduced-motion shows everything at once. */
 .hero-title, .hero-meta, .hero-cta, .hero-side { opacity: 0; }
 /* Hidden content must not be clickable or tabbable until it is revealed. */
 .hero-meta, .hero-cta, .hero-side { visibility: hidden; pointer-events: none; }
@@ -214,7 +216,14 @@
 /* 767px is one below Tailwind's `md` (768px) — keeps the short hero in sync
    with the JS `simplify` threshold. Coarse pointers use it at any width. */
 @media (max-width: 767px), (pointer: coarse) {
-  .hero-pin { height: 116svh; min-height: 110svh; }
+  /* Mobile/coarse hero flows naturally at content height (title block,
+     then the stacked "Now" card) instead of the 100svh clipped sticky
+     stage: the entrance there is time-based on load, so nothing needs
+     the one-screen stage, and the clip was cutting the card's bottom
+     while the scroll cue overlapped it. */
+  .hero-pin { height: auto; min-height: 0; }
+  .hero-sticky { position: relative; height: auto; overflow: visible; }
+  .hero-stage-inner { height: auto; }
 }
 .scroll-cue-chevrons {
   display: flex;
