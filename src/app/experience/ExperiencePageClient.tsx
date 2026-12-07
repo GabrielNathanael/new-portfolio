@@ -151,7 +151,7 @@ export function ExperiencePageClient({ experiences }: Props) {
 
   // Atmosphere + non-scrub intro come from the shared story engine.
   const setupHero = useCallback((api: StoryMotionApi) => {
-    const { gsap, q, reduce } = api;
+    const { gsap, q, reduce, simplify } = api;
     if (reduce) return;
 
     const heroSection = q("[data-page-hero]")[0];
@@ -191,7 +191,8 @@ export function ExperiencePageClient({ experiences }: Props) {
     }
 
     // Scroll beat on decorative layers only — no pin, no opacity flips.
-    if (heroSection) {
+    // Desktop only — scrubbed drift reverses with scroll direction.
+    if (heroSection && !simplify) {
       const glow = q(".exp-hero-glow");
       const drift = gsap.timeline({
         scrollTrigger: {

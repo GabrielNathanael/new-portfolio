@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { usePrefersReducedMotion } from "@/components/motion/usePrefersReducedMotion";
-import { mobileFadeProps, useCoarseMobile } from "@/components/motion/useCoarseMobile";
 import Image from "next/image";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -28,8 +27,6 @@ export function CertificatesPageClient({ certificates }: Props) {
   const lastFocusedRef = useRef<HTMLElement | null>(null);
   const [activeCert, setActiveCert] = useState<Certificate | null>(null);
   const reduceMotion = usePrefersReducedMotion() ?? false;
-  const coarseMobile = useCoarseMobile();
-  const fadeProps = mobileFadeProps(coarseMobile);
 
   const { proof, ledger } = useMemo(() => {
     const highlighted = certificates.filter((c) => c.highlight);
@@ -57,7 +54,7 @@ export function CertificatesPageClient({ certificates }: Props) {
   }, [ledger]);
 
   const setupHero = useCallback((api: StoryMotionApi) => {
-    const { gsap, q, reduce } = api;
+    const { gsap, q, reduce, simplify } = api;
     if (reduce) return;
 
     const heroSection = q("[data-page-hero]")[0];
@@ -97,7 +94,8 @@ export function CertificatesPageClient({ certificates }: Props) {
     }
 
     // Scroll-driven beat on decorative layers only; no pin, no opacity flips.
-    if (heroSection) {
+    // Desktop only — scrubbed drift reverses with scroll direction.
+    if (heroSection && !simplify) {
       const glow = q(".cert-hero-glow");
       const drift = gsap.timeline({
         scrollTrigger: {
@@ -369,9 +367,8 @@ export function CertificatesPageClient({ certificates }: Props) {
                 {proof.map((cert, index) => {
                   const reverse = index % 2 === 1;
                   return (
-                    <motion.article
+                    <article
                       key={cert.id}
-                      {...fadeProps}
                       data-cert-scene={reverse ? "reverse" : "forward"}
                       className="container-grid py-12 sm:py-16 lg:py-20 border-t border-[var(--border)]"
                     >
@@ -430,7 +427,7 @@ export function CertificatesPageClient({ certificates }: Props) {
                           </motion.div>
                                                   </div>
                       </div>
-                    </motion.article>
+                    </article>
                   );
                 })}
               </section>
@@ -442,7 +439,7 @@ export function CertificatesPageClient({ certificates }: Props) {
                 >
                   <div className="record-slider-stage">
                     <div className="container w-full">
-                      <motion.div {...fadeProps} data-record-head className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border)] pb-4 mb-5">
+                      <div data-record-head className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border)] pb-4 mb-5">
                         <h2
                           data-split="words"
                           data-split-scroll
@@ -453,7 +450,7 @@ export function CertificatesPageClient({ certificates }: Props) {
                         <p className="text-label text-[var(--foreground-faint)]">
                           {ledger.length} certificates
                         </p>
-                      </motion.div>
+                      </div>
                       <div className="record-slider-viewport">
                         <div className="record-slider-track">
                           {galleryRows.map((slide, slideIndex) => (

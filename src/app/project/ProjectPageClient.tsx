@@ -6,7 +6,6 @@ import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { AnimatePresence, motion } from "framer-motion";
 import { usePrefersReducedMotion } from "@/components/motion/usePrefersReducedMotion";
-import { mobileFadeProps, useCoarseMobile } from "@/components/motion/useCoarseMobile";
 import { PageFlowFooter } from "@/components/layout/PageFlowFooter";
 import { AtmosphereCanvas } from "@/components/motion/AtmosphereCanvas";
 import {
@@ -150,15 +149,13 @@ export function ProjectPageClient({
   const lastFocusedRef = useRef<HTMLElement | null>(null);
   const prefersReducedMotion = usePrefersReducedMotion();
   const reduceMotion = !!prefersReducedMotion;
-  const coarseMobile = useCoarseMobile();
-  const fadeProps = mobileFadeProps(coarseMobile);
   const safeHighlights = Array.isArray(highlights) ? highlights : [];
   const safeArchive = Array.isArray(archive) ? archive : [];
   const mid = Math.ceil(safeArchive.length / 2);
   const archiveRows = [safeArchive.slice(0, mid), safeArchive.slice(mid)];
 
   const setupHero = useCallback((api: StoryMotionApi) => {
-    const { gsap, q, reduce } = api;
+    const { gsap, q, reduce, simplify } = api;
     if (reduce) return;
 
     const heroSection = q("[data-page-hero]")[0];
@@ -200,7 +197,8 @@ export function ProjectPageClient({
 
     // Scroll-driven beat: transform/opacity on decorative layers only, no pin
     // and no conflict with the intro's y/scaleX properties.
-    if (heroSection) {
+    // Desktop only — scrubbed drift reverses with scroll direction.
+    if (heroSection && !simplify) {
       const glow = q(".project-hero-glow");
       const drift = gsap.timeline({
         scrollTrigger: {
@@ -423,9 +421,8 @@ export function ProjectPageClient({
                         : "aspect-[16/11] sm:aspect-[16/10]";
 
                     return (
-                      <motion.article
+                      <article
                         key={project.id}
-                        {...fadeProps}
                         id={`highlight-${project.id}`}
                         aria-labelledby={`highlight-title-${project.id}`}
                         data-project-scene={index % 2 === 1 ? "reverse" : "normal"}
@@ -520,7 +517,7 @@ export function ProjectPageClient({
                             </div>
                           </div>
                         </div>
-                      </motion.article>
+                      </article>
                     );
                   })}
                 </section>
@@ -534,7 +531,7 @@ export function ProjectPageClient({
                 >
                   <div className="record-slider-stage">
                     <div className="container w-full">
-                      <motion.div {...fadeProps} data-record-head className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border)] pb-4 mb-5">
+                      <div data-record-head className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border)] pb-4 mb-5">
                         <h2
                           data-split="words"
                           data-split-scroll
@@ -545,7 +542,7 @@ export function ProjectPageClient({
                         <p className="text-label text-[var(--foreground-faint)]">
                           {safeArchive.length} projects
                         </p>
-                      </motion.div>
+                      </div>
                       <div className="record-slider-viewport">
                         <div className="record-slider-track">
                           {archiveRows.map((slide, slideIndex) => (

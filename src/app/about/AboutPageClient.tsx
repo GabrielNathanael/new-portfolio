@@ -6,7 +6,6 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { usePrefersReducedMotion } from "@/components/motion/usePrefersReducedMotion";
-import { mobileFadeProps, useCoarseMobile } from "@/components/motion/useCoarseMobile";
 import type { Experience } from "@/lib/contentful/types";
 import { TechStack } from "@/components/sections/TechStack";
 import { PageFlowFooter } from "@/components/layout/PageFlowFooter";
@@ -75,11 +74,9 @@ export function AboutPageClient({ photo, resume, currentJobs }: Props) {
     return () => mq.removeEventListener("change", update);
   }, []);
   const canHover = finePointer && !reduceMotion;
-  const coarseMobile = useCoarseMobile();
-  const fadeProps = mobileFadeProps(coarseMobile);
 
   const setupHero = useCallback((api: StoryMotionApi) => {
-    const { gsap, q, reduce } = api;
+    const { gsap, q, reduce, simplify } = api;
     const hero = q("[data-page-hero]")[0];
     if (!hero || reduce) return;
 
@@ -126,12 +123,16 @@ export function AboutPageClient({ photo, resume, currentJobs }: Props) {
 
     // Gentle scroll-driven beat across the hero's natural scroll range.
     // yPercent/xPercent only — never touches the intro's opacity/y props.
-    const drift = gsap.timeline({
-      scrollTrigger: { trigger: hero, start: "top top", end: "bottom top", scrub: 0.6 },
-    });
-    if (rule.length) drift.to(rule, { xPercent: 3, ease: "none" }, 0);
-    if (plates.length) drift.to(plates, { yPercent: -8, ease: "none" }, 0);
-    if (driftCopy.length) drift.to(driftCopy, { yPercent: -6, ease: "none" }, 0);
+    // Desktop only: on mobile this scrubbed drift would reverse with
+    // scroll direction, so hero layers simply stay put there.
+    if (!simplify) {
+      const drift = gsap.timeline({
+        scrollTrigger: { trigger: hero, start: "top top", end: "bottom top", scrub: 0.6 },
+      });
+      if (rule.length) drift.to(rule, { xPercent: 3, ease: "none" }, 0);
+      if (plates.length) drift.to(plates, { yPercent: -8, ease: "none" }, 0);
+      if (driftCopy.length) drift.to(driftCopy, { yPercent: -6, ease: "none" }, 0);
+    }
   }, []);
 
   useStoryMotion(pageRef, setupHero);
@@ -218,7 +219,7 @@ export function AboutPageClient({ photo, resume, currentJobs }: Props) {
           </section>
 
           {/* Introduction */}
-          <motion.section {...fadeProps} className="about-intro-stage container-grid" aria-labelledby="portrait-heading">
+          <section className="about-intro-stage container-grid" aria-labelledby="portrait-heading">
             <div className="grid grid-cols-12 gap-8 lg:gap-12 items-start">
               <div className="col-span-12 lg:col-span-4">
                 <h2
@@ -316,10 +317,10 @@ export function AboutPageClient({ photo, resume, currentJobs }: Props) {
                 )}
               </div>
             </div>
-          </motion.section>
+          </section>
 
           {/* Approach */}
-          <motion.section {...fadeProps} className="relative overflow-hidden border-y border-[var(--border)] py-20 sm:py-28" aria-label="My approach">
+          <section className="relative overflow-hidden border-y border-[var(--border)] py-20 sm:py-28" aria-label="My approach">
             <div
               className="pointer-events-none absolute -left-[8%] top-[-10%] h-[42vh] w-[42vw] rounded-full blur-3xl opacity-70"
               aria-hidden="true"
@@ -336,7 +337,7 @@ export function AboutPageClient({ photo, resume, currentJobs }: Props) {
               </p>
               <div className="edge-rule mt-9 max-w-sm" />
             </div>
-          </motion.section>
+          </section>
 
           {/* ===== TOOLS ===== */}
           <div className="pt-14 sm:pt-16" aria-label="Tools and stack">
@@ -347,8 +348,8 @@ export function AboutPageClient({ photo, resume, currentJobs }: Props) {
               principle rows reveal together on one shared scroll band while the
               section enters. The full viewport is the STOP; no pin, so scroll
               stays smooth and sections below keep their own animation. */}
-          <motion.section
-            {...fadeProps}
+          <section
+           
             className="container-grid py-10 sm:py-14"
             aria-labelledby="philosophy-heading"
           >
@@ -431,7 +432,7 @@ export function AboutPageClient({ photo, resume, currentJobs }: Props) {
                 })}
               </div>
             </div>
-          </motion.section>
+          </section>
 
 
                     <PageFlowFooter currentHref="/about" />

@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { usePrefersReducedMotion } from "@/components/motion/usePrefersReducedMotion";
-import { mobileFadeProps, useCoarseMobile } from "@/components/motion/useCoarseMobile";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Toaster, toast } from "sonner";
 import { PageFlowFooter } from "@/components/layout/PageFlowFooter";
@@ -38,8 +37,6 @@ export default function ContactPage() {
 
   const shouldReduceMotion = usePrefersReducedMotion();
   const reduceMotion = !!shouldReduceMotion;
-  const coarseMobile = useCoarseMobile();
-  const fadeProps = mobileFadeProps(coarseMobile);
 
   const pageRef = useRef<HTMLDivElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -47,7 +44,7 @@ export default function ContactPage() {
   const messageRef = useRef<HTMLTextAreaElement>(null);
 
   const setupHero = useCallback((api: StoryMotionApi) => {
-    const { gsap, q, reduce } = api;
+    const { gsap, q, reduce, simplify } = api;
     if (reduce) return;
 
     const hero = q("[data-page-hero]")[0];
@@ -83,12 +80,15 @@ export default function ContactPage() {
       });
       // Gentle scroll-driven beat (no pin): yPercent/xPercent only, so it
       // never fights the intro's opacity/y props.
-      const drift = gsap.timeline({
-        scrollTrigger: { trigger: hero, start: "top top", end: "bottom top", scrub: 0.6 },
-      });
-      if (heading) drift.to(heading, { yPercent: -6, ease: "none" }, 0);
-      if (layers.length) drift.to(layers, { yPercent: -8, ease: "none" }, 0);
-      if (rule.length) drift.to(rule, { xPercent: 3, ease: "none" }, 0);
+      // Desktop only — scrubbed drift reverses with scroll direction.
+      if (!simplify) {
+        const drift = gsap.timeline({
+          scrollTrigger: { trigger: hero, start: "top top", end: "bottom top", scrub: 0.6 },
+        });
+        if (heading) drift.to(heading, { yPercent: -6, ease: "none" }, 0);
+        if (layers.length) drift.to(layers, { yPercent: -8, ease: "none" }, 0);
+        if (rule.length) drift.to(rule, { xPercent: 3, ease: "none" }, 0);
+      }
     }
 
     // Direct lines arrive one at a time — only AFTER the "Other ways to reach
@@ -279,7 +279,7 @@ export default function ContactPage() {
           {/* Contact form */}
           <section className="container-grid pb-14 sm:pb-20" aria-labelledby="composer-title">
             <div className="grid grid-cols-12 gap-8 lg:gap-12">
-              <motion.div {...fadeProps} className="col-span-12 lg:col-span-4 xl:col-span-3">
+              <div className="col-span-12 lg:col-span-4 xl:col-span-3">
                 <p data-from="left" className="kicker mb-4 text-[var(--accent-strong)]">
                   The message
                 </p>
@@ -294,10 +294,10 @@ export default function ContactPage() {
                 <p data-from="right" className="text-[var(--foreground-muted)] leading-relaxed max-w-sm">
                   A short brief is enough — who you are, what you are building, and how I can help.
                 </p>
-              </motion.div>
+              </div>
 
               <div className="col-span-12 lg:col-span-8 xl:col-span-9">
-                <motion.div {...fadeProps} data-from="bottom" className="max-w-3xl">
+                <div data-from="bottom" className="max-w-3xl">
                   <AnimatePresence mode="wait" initial={false}>
                     {submitted ? (
                       <motion.div
@@ -439,7 +439,7 @@ export default function ContactPage() {
                       </motion.form>
                     )}
                   </AnimatePresence>
-                </motion.div>
+                </div>
               </div>
             </div>
           </section>
@@ -449,7 +449,7 @@ export default function ContactPage() {
             <div className="w-full">
             <div className="fx-line w-full" aria-hidden="true" />
             <div className="grid grid-cols-12 gap-8 lg:gap-12 pt-10 sm:pt-14">
-              <motion.div {...fadeProps} className="col-span-12 lg:col-span-4">
+              <div className="col-span-12 lg:col-span-4">
                 <p data-from="left" className="kicker mb-4 text-[var(--accent-strong)]">
                   Direct lines
                 </p>
@@ -460,9 +460,9 @@ export default function ContactPage() {
                   Prefer a quicker channel? Email and WhatsApp are the most direct. I&apos;m open to full-time, freelance,
                   and collaboration inquiries.
                 </p>
-              </motion.div>
+              </div>
 
-              <motion.div {...fadeProps} className="col-span-12 lg:col-span-8" data-contact-channels>
+              <div className="col-span-12 lg:col-span-8" data-contact-channels>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-10 gap-y-0 border-t border-[var(--border)]">
                   <div data-contact-channel className="border-b border-[var(--border)] py-5 sm:py-6">
                     <p className="text-label text-[var(--foreground-faint)] mb-2">Email</p>
@@ -503,15 +503,15 @@ export default function ContactPage() {
                   ))}
                 </div>
 
-                <motion.div {...fadeProps} data-from="bottom" className="pt-10 sm:pt-14 max-w-2xl">
+                <div data-from="bottom" className="pt-10 sm:pt-14 max-w-2xl">
                   <p className="pull-statement display text-[clamp(1.35rem,2.4vw,2rem)] leading-[1.15] text-[var(--foreground)]">
                     I look forward to hearing what you&apos;re working on.
                   </p>
                   <p className="mt-3 text-[var(--foreground-muted)] leading-relaxed">
                     Thoughtful messages, clear ideas, and honest collaborations — always welcome.
                   </p>
-                </motion.div>
-              </motion.div>
+                </div>
+              </div>
             </div>
             </div>
           </section>

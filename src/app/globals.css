@@ -196,11 +196,9 @@
    iGPU re-rasterizes them every frame (measured 37ms vs 11ms on dGPU). */
 .hero-bg-wash, .hero-band-left, .hero-band-right, .hero-band-top, .hero-band-bottom { will-change: transform, opacity; }
 .scroll-cue { z-index: 5; }
-/* Desktop: "Glimpse first, story on scroll" — the pinned scrubbed timeline
-   reveals the title words / meta / side. Mobile/coarse: same elements are
-   revealed by a time-based entrance on load (hero-ready added immediately
-   in JS), matching the inner pages after a transition — no empty hero and
-   no scroll-gated name. Reduced-motion shows everything at once. */
+/* "Glimpse first, story on scroll": the hero is genuinely empty before any
+   scrolling. GSAP reveals the title words / meta / side from the pinned,
+   scrubbed timeline. Reduced-motion opts out and shows everything at once. */
 .hero-title, .hero-meta, .hero-cta, .hero-side { opacity: 0; }
 /* Hidden content must not be clickable or tabbable until it is revealed. */
 .hero-meta, .hero-cta, .hero-side { visibility: hidden; pointer-events: none; }
@@ -216,20 +214,12 @@
 /* 767px is one below Tailwind's `md` (768px) — keeps the short hero in sync
    with the JS `simplify` threshold. Coarse pointers use it at any width. */
 @media (max-width: 767px), (pointer: coarse) {
-  /* Mobile/coarse hero flows naturally at content height (title block,
-     then the stacked "Now" card) instead of the 100svh clipped sticky
-     stage, and is statically visible: no GSAP runs on mobile at all, so
-     nothing may gate its content behind an animation state. */
+  /* Mobile hero entrance plays once on load (no scrub/reverse), so it
+     flows at natural height instead of the clipped 100svh sticky stage:
+     title block, then the stacked "Now" card below it, scroll cue last. */
   .hero-pin { height: auto; min-height: 0; }
   .hero-sticky { position: relative; height: auto; overflow: visible; }
   .hero-stage-inner { height: auto; }
-  .hero-title, .hero-meta, .hero-cta, .hero-side {
-    opacity: 1 !important;
-    visibility: visible !important;
-    pointer-events: auto !important;
-    transform: none !important;
-    filter: none !important;
-  }
 }
 .scroll-cue-chevrons {
   display: flex;
@@ -573,16 +563,6 @@
   .contact-hero [data-hero-el],
   [data-hero-el] { opacity: 1 !important; transform: none !important; filter: none !important; }
 }
-/* Touch/small arrivals (e.g. About right after the vermilion page
-   transition) must show the hero content immediately — never gated on
-   the GSAP intro ticker or a first scroll. Force the same final visible
-   state statically on coarse/small screens; desktop keeps the animated
-   intro and scroll drift. Landing hero uses different classes and is
-   unaffected. */
-@media (max-width: 767px), (pointer: coarse) {
-  [data-hero-title],
-  [data-hero-el] { opacity: 1 !important; transform: none !important; filter: none !important; }
-}
 .page-header { padding-block: clamp(2.5rem, 7vh, 5rem); }
 .section-padding { padding-block: clamp(3rem, 8vh, 6rem); }
 /* At/above Tailwind's `md`, trailing space still respects the safe area so the
@@ -638,7 +618,7 @@
   -webkit-backdrop-filter: blur(10px);
 }
 /* Coarse/small: backdrop blur resamples everything behind the card on
-   every scroll frame (certificate cards move/clip over images here),
+   every scroll frame (certificate/project cards move over images here),
    a prime mobile stutter source. Use a more opaque solid tint instead;
    desktop keeps the frosted glass. */
 @media (max-width: 767px), (pointer: coarse) {

@@ -55,8 +55,13 @@ export function PageTransition({ children }: PageTransitionProps) {
       .then(() => setRevealing(false));
   }, [controls]);
 
+  /* Push navigations reveal via AnimatePresence `onExitComplete` below —
+     i.e. only once the old page has fully exited and the new page has
+     mounted — so the overlay never lifts onto a blank frame between
+     routes (the "empty page after vermilion" gap, worst on mobile).
+     The safety timeout in navigate() remains the fallback. */
   useEffect(() => {
-    reveal();
+    if (!pending.current) reveal();
   }, [pathname, reveal]);
 
   /* Cover first, THEN push. The old page (and its scroll position) stays put
@@ -118,7 +123,7 @@ export function PageTransition({ children }: PageTransitionProps) {
 
   return (
     <>
-      <AnimatePresence mode="wait" initial={false}>
+      <AnimatePresence mode="wait" initial={false} onExitComplete={() => reveal()}>
         <motion.div
           key={pathname}
           variants={reduceMotion ? undefined : contentVariants}
