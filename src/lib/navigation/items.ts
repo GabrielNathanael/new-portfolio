@@ -8,7 +8,7 @@ export const NAV_ITEMS = [
 ] as const;
 
 /** Destinations that fit in the compact navigation dock (Home lives in the brand). */
-export const BOTTOM_NAV_HREFS = ["/project", "/experience", "/about", "/contact"] as const;
+export const BOTTOM_NAV_HREFS = ["/project", "/experience", "/certificates", "/about", "/contact"] as const;
 
 export function isActiveHref(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname.startsWith(href);

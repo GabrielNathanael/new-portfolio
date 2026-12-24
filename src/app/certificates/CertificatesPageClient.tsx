@@ -258,16 +258,6 @@ export function CertificatesPageClient({ certificates }: Props) {
                 <h2 className="md-headline-medium">Highlighted</h2>
                 {canScroll && proof.length > 1 ? (
                   <div className="flex items-center gap-1">
-                    {!reduce ? (
-                      <button
-                        type="button"
-                        className="md-icon-button"
-                        aria-label={autoPlay ? "Pause automatic slideshow" : "Play automatic slideshow"}
-                        onClick={() => setAutoPlay((value) => !value)}
-                      >
-                        <MaterialIcon name={autoPlay ? "pause" : "play_arrow"} size={24} />
-                      </button>
-                    ) : null}
                     <button
                       type="button"
                       className="md-icon-button"

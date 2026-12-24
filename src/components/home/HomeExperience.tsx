@@ -88,9 +88,9 @@ export default function HomeExperience({ projects, experiences, certificates, pr
       {/* ============================== HERO ============================== */}
       <section className="pt-4 sm:pt-6" aria-label="Introduction">
         <div className="md-hero-canvas p-6 sm:p-10 lg:p-14">
-          {/* Expressive shape layers with ambient drift */}
+          {/* Expressive shape layers */}
           <div
-            className="pointer-events-none absolute inset-0 hidden sm:block"
+            className="pointer-events-none absolute inset-0"
             aria-hidden="true"
           >
             <span
@@ -98,11 +98,11 @@ export default function HomeExperience({ projects, experiences, certificates, pr
               style={{ animationDelay: "200ms" }}
             />
             <span
-              className="md-shape md-shape--pill md-enter-pop hidden h-[38px] w-[96px] -rotate-[14deg] bg-[var(--md-ext-color-coral-container)] md:block md:left-[48%] md:top-[8%]"
+              className="md-shape md-shape--pill md-enter-pop h-[30px] w-[76px] -rotate-[14deg] bg-[var(--md-ext-color-coral-container)] left-4 top-3 sm:h-[38px] sm:w-[96px] md:left-[48%] md:top-[8%]"
               style={{ animationDelay: "400ms" }}
             />
             <span
-              className="md-shape md-shape--circle md-enter-pop hidden h-14 w-14 bg-[var(--md-sys-color-secondary-container)] sm:block sm:bottom-[10%] sm:left-[38%]"
+              className="md-shape md-shape--circle md-enter-pop h-10 w-10 bg-[var(--md-sys-color-secondary-container)] bottom-4 left-4 sm:h-14 sm:w-14 sm:bottom-[10%] sm:left-[38%]"
               style={{ animationDelay: "480ms" }}
             />
           </div>
