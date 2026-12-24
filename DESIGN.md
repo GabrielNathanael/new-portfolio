@@ -1,47 +1,63 @@
-# DESIGN.md — Home Restyle (Cinematic / "Focal")
+# DESIGN.md — Material Design 3
 
-## Phase 0: Brief
-- **Subject**: Gabriel Nathanael Purba — Full Stack Developer based in Indonesia.
-- **Audience**: recruiters, potential clients/collaborators, peers.
-- **Scope**: total restyle of **home/landing (`/`)** with global layout/CSS replaced (other routes may break). **No trace of any previous style/design**.
-- **Theme**: light, cinematic, immersive.
-- **Experience model**: **flowing scroll-driven storytelling (tanpa snap keras)** as a scrubbed timeline (Lenis ↔ GSAP ticker). Pinned sequences, layered depth/parallax, directional entrances (left/right/top/bottom) choreographed to scroll progress, **clip-path/mask & scale** scene transitions/overlaps, **kinetic typography** (split) tied to scroll, subtle **velocity/atmosphere** response, and a lightweight **WebGL (OGL)** atmosphere layer with DOM/reduced-motion fallbacks.
-- **Content/data**: Contentful integrations. Tampilkan **gambar project dan gambar sertifikat** (min. 1 each), **`object-fit: contain`**. **Tanpa singkatan "GNP"**. No invented credentials/metrics/screenshots.
-- **Constraints**: Next.js App Router, light theme first, rombak total, `prefers-reduced-motion` without pin/parallax/scrub (content fully visible).
+The portfolio is built on **Material Design 3 (M3)** with expressive touches from **M3 Expressive**.
+The analysis of the previous design and the research behind this direction live in
+`.portfolio-redesign/material-redesign.md`.
 
-## Phase 1: Concept — "Focal"
-- **Idea**: the portfolio is a **continuous focal journey** — layers of craft sweep in from every edge and resolve into clarity as the scroll moves the plane of focus.
-- **Metaphor**: camera optics in a luminous gallery (aperture, depth of field, light resolving through glass).
-- **Signature**: a **pinned, scrubbed aperture sequence** where masked panels and image planes sweep in from left/right/top/bottom, display type splits and locks into focus with scroll progress, and scale/clip-path reveals create depth — over a living WebGL light atmosphere.
-- **Emotion**: immersive clarity, precision, quiet confidence.
-- **Motion verb**: **sweep, focus, resolve**.
-- **Screenshot**: a full-bleed luminous frame mid-scroll — oversized split type resolving into focus while a project image slides in behind a soft aperture mask, layered depth and teal light.
+## Foundations
 
-## Phase 2: Art Direction (light, cinematic)
-- **Palette** (named roles):
-  - `--bg` `#F6F4EE` (luminous paper ground)
-  - `--surface` `#ECE7DC` (warm plane)
-  - `--ink` `#141311` (graphite focus)
-  - `--muted` `#5E5A53` (secondary, AA on bg)
-  - `--line` `rgba(20,19,17,0.12)` (hairline)
-  - `--accent` `#0E7C7B` (teal lens)
-  - `--accent-soft` `#D9ECEA` (tinted light)
-  - `--flare` `#B45309` (warm flare, sparse)
-  - `--glow` `rgba(14,124,123,0.12)` (atmospheric wash)
-- **Type**:
-  - Display: **Bricolage Grotesque** (Google, variable) — expressive, cinematic headlines; negative tracking at large sizes.
-  - Body/UI: **Instrument Sans** (Google) — clear, modern reading.
-  - Fluid scale, body 16–18px ~1.6 leading.
-- **Layout & Rhythm**: flowing vertical scenes (no snap) with 1–2 pinned scrubbed stages for depth; generous purposeful spacing, layered foreground/mid/background, full-bleed atmosphere + contained content frames.
-- **Shape & Motion**:
-  - Radius 14px / 999px pills. One easing family (expo/power3) + linear scrub.
-  - Directional choreography L/R/T/B per element, parallax depth, clip-path/mask reveals, scale/blur-to-focus, velocity-reactive nuance. WebGL (OGL) fixed atmosphere (caustics/grain) responds to scroll/velocity/time; off under reduced motion/no GL.
-  - **Reduced motion**: no Lenis, no pin/scrub/parallax/WebGL theatrics, no blur; content & images fully visible.
+Reference implementation: [material-components/material-web](https://github.com/material-components/material-web)
+(Material Web). Token names and values follow its `tokens/` sources
+(`--md-sys-color-*`, `--md-sys-typescale-*`, `--md-sys-shape-*`, `--md-ref-typeface-*`), and
+component-level tokens (`--md-filled-button-*`, `--md-outlined-button-*`, …) are exposed for
+theming. Expressive additions (brand extension colors, larger hero type) are layered on top.
 
-## Scene Plan (flowing, pinned moments)
-1. **Aperture / Opening (pinned, signature)** — scrubbed focal passage: layered planes and headline split sweep/focus in from four directions through clip masks over WebGL atmosphere.
-2. **Selected Work (flowing, scrubbed)** — 2 project frames from Contentful (`object-contain`) with directional clip-wipe entrances, parallax depth, and clear scene transition.
-3. **Credentials (flowing, scrubbed)** — 2 certificates from Contentful (`object-contain`) revealed as masked proof panels with alternating directional motion.
-4. **Profile & Close (flowing)** — human/craft resolve and contact CTA/links; calm cinematic finish.
+- **Color** — Google-blue seed (`#0B57D0`) mapped onto full M3 roles: `primary`, `on-primary`,
+  `primary-container`, `secondary(-container)`, `tertiary(-container)`, `surface` and the
+  `surface-container-lowest…highest` ladder, `outline(-variant)`, `inverse-*`, `error-*`.
+  An expressive brand extension (sky, mint, sun, coral) echoes the Google spectrum in
+  decorative shapes and category markers. Light and dark are two mappings of the same roles
+  (`.dark` class via `next-themes`).
+- **Typography** — Roboto (variable) for display/headline/title/body, Roboto Mono for technical
+  micro-labels, and **Material Symbols Rounded** for all UI icons. The M3 type scale is implemented
+  as `.md-display-*`, `.md-headline-*`, `.md-title-*`, `.md-body-*`, `.md-label-*`.
+- **Shape** — M3 corner scale: 4 / 8 / 12 / 16 / 28 / full. Buttons and chips-of-action are full
+  pills; cards are 12; hero media and FAB-friendly surfaces 16–28; dialogs 28.
+- **Elevation** — levels 0–5 as tonal surface steps plus soft shadows.
+- **State layers** — hover 8%, focus 10%, pressed 10% of the foreground color, expressed with
+  `color-mix()`.
+- **Motion** — M3 easing (`standard`, `emphasized`, `expressive`) and duration tokens. Page
+  changes use fade-through (90ms out / 210ms in, opacity only). The theme switch uses the View
+  Transitions API for a radial reveal that grows from the toggle button. All interactive
+  surfaces carry a pointer-origin ripple, navigation indicators spring between destinations,
+  and buttons morph shape on press. The home hero staggers in (CSS keyframes, SSR-safe),
+  stats count up in view, FABs spring in and out, card media zooms on hover, and dialogs
+  scale in per the M3 dialog spec. Decorative hero shapes drift continuously (ambient
+  motion). Reduced motion is honoured everywhere.
 
-(Counts chosen for full, natural composition; images framed, not cropped.)
+## Components
+
+Top app bar (brand + theme only) · navigation rail (medium/expanded) · floating navigation
+dock (compact) · icon buttons · filled, tonal, outlined, elevated and text buttons ·
+extended/standard/small FABs · assist, tonal and status chips · filled, elevated and outlined
+cards · stat cards · list items · outlined text fields with floating labels · basic dialogs
+with scrim and focus trap, presented as a bottom sheet on compact widths · horizontal snap
+carousel with indicator dots · timeline · snackbar (Sonner) · linear and circular progress
+indicators · dividers · badges.
+
+## Responsive model
+
+- **Compact (<600px)** — floating navigation dock (5 destinations), single column, 16px page margin.
+- **Medium (600–839px)** — navigation rail, two columns where content allows, 24px margin.
+- **Expanded (840px+)** — navigation rail, multi-column grids, max content width 1280px.
+
+## Accessibility
+
+Semantic landmarks, skip link, visible 3px focus indicators, 44px minimum touch targets,
+keyboard-operable dialogs with focus trapping/restoration, Escape handling, `aria-current` on
+navigation, and full `prefers-reduced-motion` fallbacks.
+
+## Content integrity
+
+All factual content (name, roles, projects, certificates) comes from Contentful or existing
+repository material. No invented employers, dates, metrics or credentials.

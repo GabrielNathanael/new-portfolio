@@ -1,10 +1,8 @@
 /**
  * Single source of truth for the guided portfolio flow.
  *
- * Home is an immersive story with quiet, contextual ways to branch deeper —
- * never a directory. Every inner page ends with ONE consolidated closing block:
- * a single statement, a short descriptor, one primary action to the next step,
- * and one quiet link back to the opening.
+ * Every inner page ends with one consolidated closing block: a short statement,
+ * a descriptor, one primary action to the next step, and a link back home.
  */
 
 export type FlowStep = {
@@ -21,14 +19,14 @@ export const FLOW_STEPS: FlowStep[] = [
     id: "home",
     href: "/",
     label: "Home",
-    descriptor: "A story told in scenes — scroll to meet the person, the work, and the ideas behind it.",
+    descriptor: "An overview of the person, the work, and what is being built now.",
     closing: "It starts with the person behind it all.",
   },
   {
     id: "about",
     href: "/about",
     label: "About",
-    descriptor: "The person behind the work — story, principles, and where things stand now.",
+    descriptor: "Background, principles, and where things stand now.",
     closing: "The path that led here is next.",
   },
   {
@@ -57,7 +55,7 @@ export const FLOW_STEPS: FlowStep[] = [
     href: "/contact",
     label: "Contact",
     descriptor: "Start a conversation.",
-    closing: "That is the whole story — begin again whenever you like.",
+    closing: "Ready to start from the beginning?",
   },
 ];
 

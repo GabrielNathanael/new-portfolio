@@ -1,51 +1,44 @@
-/**
- * Back to top floating button
- * File: src/components/ui/BackToTop.tsx
- * Appears after scrolling 300px. Sits directly above the fixed theme chip
- * (bottom-right, safe-area aware) so the two never overlap.
- */
 "use client";
 
 import { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { usePrefersReducedMotion } from "@/components/motion/usePrefersReducedMotion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
+/** M3 small FAB that scrolls the page back to the top, springing in and out. */
 export function BackToTop() {
   const [visible, setVisible] = useState(false);
-  const reduceMotion = usePrefersReducedMotion() ?? false;
+  const reduce = useReducedMotion();
 
   useEffect(() => {
-    const onScroll = () => setVisible(window.scrollY > 300);
+    const onScroll = () => setVisible(window.scrollY > 400);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const scrollToTop = () => {
-    window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
-  };
-
   return (
     <AnimatePresence>
-      {visible && (
+      {visible ? (
         <motion.button
+          key="back-to-top"
           type="button"
-          onClick={scrollToTop}
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 10 }}
-          transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-          whileHover={{ y: -2 }}
+          initial={reduce ? false : { scale: 0.6, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          exit={reduce ? undefined : { scale: 0.6, opacity: 0 }}
+          transition={{ type: "spring", stiffness: 420, damping: 30 }}
+          onClick={() =>
+            window.scrollTo({
+              top: 0,
+              behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+            })
+          }
+          className="md-fab md-fab--small md-fab--surface fixed bottom-[calc(96px+env(safe-area-inset-bottom,0px))] right-[calc(16px+env(safe-area-inset-right,0px))] z-40 min-[900px]:bottom-[calc(16px+env(safe-area-inset-bottom,0px))]"
           aria-label="Back to top"
           title="Back to top"
-          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] right-[calc(var(--gutter)+env(safe-area-inset-right,0px))] z-40 inline-flex h-11 w-11 min-h-11 min-w-11 touch-manipulation items-center justify-center border border-[var(--border)] bg-[color-mix(in_srgb,var(--surface-raised)_78%,transparent)] text-[var(--foreground-muted)] backdrop-blur-md hover:border-[var(--accent)] hover:text-[var(--accent)] transition-colors duration-200"
-          style={{ borderRadius: "var(--radius-sm)" }}
         >
-          <svg width="14" height="14" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-            <path d="M6 10V2M2 6l4-4 4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <MaterialIcon name="arrow_upward" size={22} />
         </motion.button>
-      )}
+      ) : null}
     </AnimatePresence>
   );
 }

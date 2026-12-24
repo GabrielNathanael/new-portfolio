@@ -1,88 +1,63 @@
-// src/components/ui/ProgressBar.tsx
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { gsap } from "gsap";
+import "@material/web/progress/linear-progress.js";
 
+type Phase = "idle" | "loading" | "complete";
+
+/**
+ * M3 linear progress indicator for route changes, using the official
+ * @material/web component from material-components/material-web.
+ * Indeterminate while loading, determinate full on completion, hidden when idle.
+ */
 export function ProgressBar() {
-  const barRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
-  const isNavigating = useRef(false);
-  const timeline = useRef<gsap.core.Tween | null>(null);
+  const [phase, setPhase] = useState<Phase>("idle");
+  const navigating = useRef(false);
 
-  // Start progress on any <a> click (link click = navigation start)
   useEffect(() => {
-    const handleLinkClick = (e: MouseEvent) => {
-      const target = (e.target as HTMLElement).closest("a");
-      if (!target) return;
-
-      const href = target.getAttribute("href");
-      if (!href || href.startsWith("http") || href.startsWith("mailto") || href.startsWith("#")) return;
-
-      isNavigating.current = true;
-      const bar = barRef.current;
-      if (!bar) return;
-
-      // Reset and show bar
-      bar.style.opacity = "1";
-      bar.style.width = "0%";
-
-      // Animate to 80% — hold there until pathname changes
-      timeline.current = gsap.to(bar, {
-        width: "80%",
-        duration: 0.8,
-        ease: "power2.out",
-      });
+    const onClick = (event: MouseEvent) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const anchor = (event.target as HTMLElement).closest("a");
+      if (!anchor) return;
+      const href = anchor.getAttribute("href");
+      if (!href || href.startsWith("#") || href.startsWith("http") || href.startsWith("mailto")) return;
+      if (anchor.target && anchor.target !== "_self") return;
+      let url: URL;
+      try {
+        url = new URL(href, window.location.href);
+      } catch {
+        return;
+      }
+      if (url.origin !== window.location.origin) return;
+      if (url.pathname === window.location.pathname && url.search === window.location.search) return;
+      navigating.current = true;
+      setPhase("loading");
     };
-
-    document.addEventListener("click", handleLinkClick);
-    return () => document.removeEventListener("click", handleLinkClick);
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
   }, []);
 
-  // Complete bar when pathname changes (navigation done)
+  // The pathname change is the completion signal.
   useEffect(() => {
-    if (!isNavigating.current) return;
-    isNavigating.current = false;
-
-    const bar = barRef.current;
-    if (!bar) return;
-
-    timeline.current?.kill();
-
-    gsap.to(bar, {
-      width: "100%",
-      duration: 0.3,
-      ease: "power2.out",
-      onComplete: () => {
-        gsap.to(bar, {
-          opacity: 0,
-          duration: 0.4,
-          delay: 0.1,
-          onComplete: () => {
-            bar.style.width = "0%";
-            bar.style.opacity = "1";
-          },
-        });
-      },
-    });
+    if (!navigating.current) return;
+    navigating.current = false;
+    setPhase("complete");
   }, [pathname]);
 
+  useEffect(() => {
+    if (phase !== "complete") return;
+    const timer = window.setTimeout(() => setPhase("idle"), 700);
+    return () => window.clearTimeout(timer);
+  }, [phase]);
+
   return (
-    <div
-      ref={barRef}
-      style={{
-        position: "fixed",
-        top: 0,
-        left: 0,
-        height: "2px",
-        width: "0%",
-        backgroundColor: "var(--accent)",
-        zIndex: 9999,
-        opacity: 1,
-        transformOrigin: "left",
-        pointerEvents: "none",
-      }}
-    />
+    <div className="md-progress-track" data-phase={phase} aria-hidden="true">
+      <md-linear-progress
+        indeterminate={phase === "loading" ? true : undefined}
+        value={phase === "complete" ? 1 : 0}
+      />
+    </div>
   );
 }

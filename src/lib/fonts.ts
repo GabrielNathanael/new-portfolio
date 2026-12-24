@@ -1,17 +1,17 @@
-﻿import { Bodoni_Moda, IBM_Plex_Mono } from "next/font/google";
+﻿import { Roboto, Roboto_Mono } from "next/font/google";
 
-export const display = Bodoni_Moda({
+export const body = Roboto({
   subsets: ["latin"],
-  variable: "--font-display",
+  weight: ["400", "500", "700"],
+  variable: "--font-roboto",
   display: "swap",
 });
 
-/** Satoshi is declared via @font-face in globals.css (family name "Satoshi"). */
-export const body = { variable: "" };
+export const display = body;
 
-export const mono = IBM_Plex_Mono({
+export const mono = Roboto_Mono({
   subsets: ["latin"],
-  variable: "--font-mono",
-  weight: ["400", "500", "600"],
+  weight: ["400", "500"],
+  variable: "--font-roboto-mono",
   display: "swap",
 });

@@ -1,16 +1,21 @@
 import Link from "next/link";
+import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 export default function NotFound() {
   return (
-    <div className="min-h-[100svh] flex items-center justify-center px-[var(--gutter)]">
-      <div className="relative w-full max-w-3xl overflow-hidden rounded-[28px] border border-[var(--border)] bg-[color-mix(in_srgb,var(--surface-raised)_70%,transparent)] p-8 sm:p-12 text-center">
-        <div className="absolute -top-24 left-1/2 -translate-x-1/2 h-64 w-64 rounded-full bg-[var(--accent-glow)] blur-3xl" aria-hidden="true" />
-        <div className="relative">
-          
-          <h1 className="display text-[clamp(3rem,10vw,7rem)] leading-[0.94] mb-4">Page not found</h1>
-          <p className="text-[var(--foreground-muted)] text-lg max-w-xl mx-auto mb-8">The page you&apos;re looking for doesn&apos;t exist, may have moved, or never existed.</p>
-          <Link href="/" className="btn btn-accent">Back to home</Link>
-        </div>
+    <div className="md-page flex min-h-[70svh] items-center justify-center py-16">
+      <div className="md-card md-card--filled flex w-full max-w-xl flex-col items-center gap-3 rounded-[24px] p-8 text-center sm:p-12">
+        <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]">
+          <MaterialIcon name="search_off" size={28} />
+        </span>
+        <p className="md-label-large md-text-primary">404</p>
+        <h1 className="md-display-small">Page not found</h1>
+        <p className="md-body-medium md-text-variant max-w-md">
+          The page you&apos;re looking for doesn&apos;t exist, may have moved, or never existed.
+        </p>
+        <Link href="/" className="md-btn md-btn--filled mt-3">
+          Back to home
+        </Link>
       </div>
     </div>
   );

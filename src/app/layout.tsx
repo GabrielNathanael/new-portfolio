@@ -3,9 +3,14 @@ import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { display, body, mono } from "./fonts";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
-import { ThemeUtility } from "@/components/layout/ThemeUtility";
+import { AppBar } from "@/components/layout/AppBar";
+import { NavigationRail } from "@/components/layout/NavigationRail";
+import { BottomNav } from "@/components/layout/BottomNav";
+import { Footer } from "@/components/layout/Footer";
 import { PageTransition } from "@/components/layout/PageTransition";
 import { ProgressBar } from "@/components/ui/ProgressBar";
+import { BackToTop } from "@/components/ui/BackToTop";
+import { RippleHost } from "@/components/ui/RippleHost";
 import "./globals.css";
 
 const BASE_URL = "https://www.gabrielnathanael.com";
@@ -14,7 +19,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#F5F0E6",
+  themeColor: "#F8FAFD",
 };
 
 export const metadata: Metadata = {
@@ -103,9 +108,15 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <head>
-        {/* Critical background paint: apply the exact palette background before
-            any stylesheet/JS loads so there is no white or off-color flash. */}
-        <style>{`html,body{background:#F5F0E6!important;color-scheme:light}html.dark,html.dark body{background:#181817!important;color-scheme:dark}`}</style>
+        {/* Critical background paint: the exact Material surface colors before
+            any stylesheet or JS loads, so there is no white flash. */}
+        <style>{`html,body{background:#F8FAFD!important;color-scheme:light}html.dark,html.dark body{background:#111318!important;color-scheme:dark}`}</style>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400..500,0..1,0&display=block"
+        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(personSchema) }}
@@ -116,11 +127,20 @@ export default function RootLayout({
           <a className="skip-link" href="#main">
             Skip to content
           </a>
-          <main id="main" tabIndex={-1} className="page-shell">
-            <PageTransition>{children}</PageTransition>
-          </main>
           <ProgressBar />
-          <ThemeUtility />
+          <div className="md-shell">
+            <NavigationRail />
+            <div className="md-shell__content">
+              <AppBar />
+              <main id="main" tabIndex={-1} className="page-shell">
+                <PageTransition>{children}</PageTransition>
+              </main>
+              <Footer />
+            </div>
+          </div>
+          <BottomNav />
+          <BackToTop />
+          <RippleHost />
           {/* Vercel's SDK assets only exist on the Vercel platform; gating them
               keeps local builds free of 404 console errors. */}
           {process.env.VERCEL ? (

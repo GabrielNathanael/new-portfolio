@@ -1,68 +1,80 @@
 ﻿"use client";
 
-import { useEffect, useRef } from "react";
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { techStack, techCategories, categoryOrder } from "@/lib/data/techstack";
-
-gsap.registerPlugin(ScrollTrigger);
+import { Reveal } from "@/components/motion/Reveal";
+import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 interface TechStackProps {
   variant?: "landing" | "about";
 }
 
+const categoryIcons: Record<string, string> = {
+  language: "code",
+  framework: "widgets",
+  database: "database",
+  cloud: "cloud",
+  tools: "build",
+};
+
+const categoryColors = [
+  "bg-[var(--md-ext-color-sky-container)] text-[var(--md-ext-color-on-sky-container)]",
+  "bg-[var(--md-ext-color-mint-container)] text-[var(--md-ext-color-on-mint-container)]",
+  "bg-[var(--md-ext-color-sun-container)] text-[var(--md-ext-color-on-sun-container)]",
+  "bg-[var(--md-ext-color-coral-container)] text-[var(--md-ext-color-on-coral-container)]",
+  "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]",
+];
+
+/** M3 chips grouped per technology category. */
 export function TechStack({ variant = "landing" }: TechStackProps) {
-  const sectionRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const ctx = gsap.context(() => {
-      gsap.fromTo(
-        ".tech-block",
-        { opacity: 0, y: 20 },
-        {
-          opacity: 1,
-          y: 0,
-          duration: 0.7,
-          ease: "power3.out",
-          stagger: 0.08,
-          scrollTrigger: { trigger: sectionRef.current, start: "top 82%", once: true },
-        }
-      );
-    }, sectionRef);
-    return () => ctx.revert();
-  }, []);
-
   return (
-    <section ref={sectionRef} className="section-padding">
-      <div className="container-grid">
-        <div className="flex items-end justify-between gap-4 mb-8 sm:mb-10 border-b border-[var(--border)] pb-6">
+    <section className="md-section" aria-label="Tools and technologies">
+      <div className="md-page">
+        <div className="md-section-head">
           <div>
-            <p className="kicker mb-3">Tools I use</p>
-            <h2 className="display text-[clamp(2rem,4vw,3.2rem)] leading-[0.96]">Tools I build with</h2>
+            <p className="md-label-large md-text-primary">Toolbox</p>
+            <h2 className="md-headline-large mt-1">Tools I build with</h2>
           </div>
+          <MaterialIcon
+            name="handyman"
+            size={28}
+            className="hidden text-[var(--md-sys-color-outline)] sm:block"
+          />
         </div>
 
-        <div className={variant === "about" ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-10" : "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-x-8 gap-y-10"}>
-          {categoryOrder.map((cat) => {
-            const items = techStack.filter((t) => t.category === cat);
+        <div
+          className={
+            variant === "about"
+              ? "grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+              : "grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5"
+          }
+        >
+          {categoryOrder.map((category, index) => {
+            const items = techStack.filter((tech) => tech.category === category);
             if (!items.length) return null;
             return (
-              <div key={cat} className="tech-block border-t border-[var(--border)] pt-5">
-                <p className="text-label text-[var(--accent-strong)] mb-4">{techCategories[cat]}</p>
-                <ul className="space-y-3">
-                  {items.map((tech) => {
-                    const Icon = tech.icon;
-                    return (
-                      <li key={tech.name} className="group flex items-center gap-3">
-                        <span className="inline-flex h-5 w-5 items-center justify-center shrink-0">
-                          <Icon className="w-4 h-4 text-[var(--foreground)]" />
-                        </span>
-                        <span className="text-sm font-medium text-[var(--foreground-muted)] group-hover:text-[var(--foreground)] transition-colors">{tech.name}</span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
+              <Reveal key={category} delay={Math.min(index * 0.04, 0.12)}>
+                <div className="md-card md-card--outlined h-full rounded-[24px] p-5">
+                  <div className="mb-3 flex items-center gap-3">
+                    <span
+                      className={`flex h-10 w-10 items-center justify-center rounded-[12px] ${categoryColors[index % categoryColors.length]}`}
+                    >
+                      <MaterialIcon name={categoryIcons[category] ?? "category"} size={20} filled />
+                    </span>
+                    <p className="md-title-medium">{techCategories[category]}</p>
+                  </div>
+                  <ul className="flex flex-wrap gap-2">
+                    {items.map((tech) => {
+                      const Icon = tech.icon;
+                      return (
+                        <li key={tech.name} className="md-chip">
+                          <Icon className="h-4 w-4" />
+                          {tech.name}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              </Reveal>
             );
           })}
         </div>

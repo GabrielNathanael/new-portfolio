@@ -1,24 +1,23 @@
-﻿import { Bodoni_Moda, IBM_Plex_Mono } from "next/font/google";
+﻿import { Roboto, Roboto_Mono } from "next/font/google";
 
 /**
- * Display / headings: Bodoni Moda (high-contrast Didone serif).
+ * Material Design 3 typeface: Roboto.
+ * Display, headlines and body all come from this one variable font.
  */
-export const display = Bodoni_Moda({
+export const body = Roboto({
   subsets: ["latin"],
-  variable: "--font-display",
+  weight: ["400", "500", "700"],
+  variable: "--font-roboto",
   display: "swap",
 });
 
-/**
- * Body / sans: Satoshi (Fontshare) — bundled locally in /public/fonts and
- * declared via @font-face in globals.css so the family name stays "Satoshi".
- * This object exists only so the root layout can keep its variable-class API.
- */
-export const body = { variable: "" };
+/** Display type uses the same Roboto family (no serif anywhere). */
+export const display = body;
 
-export const mono = IBM_Plex_Mono({
+/** Technical micro-labels (periods, counts, code-ish metadata). */
+export const mono = Roboto_Mono({
   subsets: ["latin"],
-  variable: "--font-mono",
-  weight: ["400", "500", "600"],
+  weight: ["400", "500"],
+  variable: "--font-roboto-mono",
   display: "swap",
 });

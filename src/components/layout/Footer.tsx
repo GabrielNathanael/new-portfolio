@@ -1,70 +1,49 @@
 ﻿import Link from "next/link";
+import { SiGithub, SiInstagram } from "react-icons/si";
+import { FaLinkedinIn } from "react-icons/fa";
 
 const footerLinks = [
-  {
-    href: "/",
-    label: "Home",
-    external: false,
-  },
-  {
-    href: "https://github.com/GabrielNathanael",
-    label: "GitHub",
-    external: true,
-  },
-  {
-    href: "https://linkedin.com/in/gabriel-nathanael-purba",
-    label: "LinkedIn",
-    external: true,
-  },
-  {
-    href: "mailto:gabrielnathanael81@gmail.com",
-    label: "Email",
-    external: true,
-  },
-  {
-    href: "https://www.instagram.com/gabrielnathanaelp/",
-    label: "Instagram",
-    external: true,
-  },
+  { href: "https://github.com/GabrielNathanael", label: "GitHub", icon: SiGithub },
+  { href: "https://linkedin.com/in/gabriel-nathanael-purba", label: "LinkedIn", icon: FaLinkedinIn },
+  { href: "https://www.instagram.com/gabrielnathanaelp/", label: "Instagram", icon: SiInstagram },
 ];
 
+/** Quiet M3 footer: identity on the left, two icon links on the right. */
 export function Footer() {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="border-t border-border">
-      <div className="container-grid">
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 py-10">
-          {/* Left */}
-          <div className="flex flex-col gap-1">
+    <footer className="md-footer">
+      <div className="md-page">
+        <div className="flex flex-col gap-4 py-6 sm:flex-row sm:items-center sm:justify-between sm:pr-14">
+          <div className="flex flex-col gap-0.5">
             <Link
               href="/"
               aria-label="Home — Gabriel Nathanael Purba"
-              className="font-bold text-sm tracking-tight text-foreground hover:text-accent transition-colors duration-200 w-fit"
-              style={{ fontFamily: "var(--font-display)" }}
+              className="md-title-small w-fit text-[var(--md-sys-color-on-surface)] transition-colors hover:text-[var(--md-sys-color-primary)]"
             >
               Gabriel Nathanael Purba
             </Link>
-            <span className="text-label text-[var(--foreground-faint)]">
-              Software Engineer — {year}
+            <span className="md-label-medium text-[var(--md-sys-color-on-surface-variant)]">
+              Software Engineer · {year}
             </span>
           </div>
 
-          {/* Right */}
-          <ul className="flex flex-wrap items-center gap-x-5 gap-y-3 sm:gap-6">
-            {footerLinks.map(({ href, label, external }) => (
-              <li key={href}>
-                <Link
-                  href={href}
-                  target={external ? "_blank" : undefined}
-                  rel={external ? "noopener noreferrer" : undefined}
-                  className="inline-flex min-h-11 items-center text-label text-foreground-muted hover:text-accent transition-colors duration-200"
-                >
-                  {label}
-                </Link>
-              </li>
+          <div className="flex items-center gap-1">
+            {footerLinks.map(({ href, label, icon: Icon }) => (
+              <a
+                key={href}
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={label}
+                title={label}
+                className="md-icon-button md-icon-button--small"
+              >
+                <Icon size={18} aria-hidden="true" />
+              </a>
             ))}
-          </ul>
+          </div>
         </div>
       </div>
     </footer>

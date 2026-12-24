@@ -1,40 +1,30 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { useTheme } from "next-themes";
-import { motion, AnimatePresence } from "framer-motion";
+import { MaterialIcon } from "@/components/ui/MaterialIcon";
 import { usePrefersReducedMotion } from "@/components/motion/usePrefersReducedMotion";
 
-function ThemeIcon({ dark }: { dark: boolean }) {
-  return dark ? (
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 2v2.5M12 19.5V22M4.93 4.93l1.77 1.77M17.3 17.3l1.77 1.77M2 12h2.5M19.5 12H22M4.93 19.07l1.77-1.77M17.3 6.7l1.77-1.77" />
-    </svg>
-  ) : (
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M21 12.79A9 9 0 1 1 11.21 3c.2 0 .4 0 .6.02A7 7 0 0 0 21 12.2c0 .2 0 .4 0 .59Z" />
-    </svg>
-  );
-}
-
 /**
- * A single, quiet utility control for switching theme.
- * This is intentionally NOT navigation — no links, no menu, no route list.
+ * M3 icon button for switching color schemes. Uses the View Transitions API
+ * for the Material radial reveal that grows from the button itself; falls back
+ * to an instant switch when unsupported or when motion is reduced.
  */
 export function ThemeUtility() {
-  const { theme, setTheme, resolvedTheme } = useTheme();
+  const { setTheme, resolvedTheme } = useTheme();
   const reduceMotion = usePrefersReducedMotion() ?? false;
   const [mounted, setMounted] = useState(false);
-  const btnRef = useRef<HTMLButtonElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => setMounted(true), []);
 
+  const isDark = resolvedTheme === "dark";
+
   const toggleTheme = useCallback(async () => {
-    const next = (resolvedTheme || theme) === "dark" ? "light" : "dark";
-    const origin = btnRef.current;
-    // No radial reveal or animated icon when the visitor prefers less motion.
-    if (reduceMotion || !document.startViewTransition || !origin) {
+    const next = isDark ? "light" : "dark";
+    const origin = buttonRef.current;
+    if (reduceMotion || !origin || typeof document.startViewTransition !== "function") {
       setTheme(next);
       return;
     }
@@ -56,45 +46,33 @@ export function ThemeUtility() {
       },
       {
         duration: 500,
-        easing: "ease-in-out",
+        easing: "cubic-bezier(0.2, 0, 0, 1)",
         pseudoElement: "::view-transition-new(root)",
       }
     );
-  }, [resolvedTheme, theme, setTheme, reduceMotion]);
-
-  const isDark = (resolvedTheme || theme) === "dark";
+  }, [isDark, reduceMotion, setTheme]);
 
   return (
-    <div className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] right-[calc(var(--gutter)+env(safe-area-inset-right,0px))] z-40 md:bottom-6">
-      <button
-        ref={btnRef}
-        type="button"
-        onClick={toggleTheme}
-        aria-label="Toggle theme"
-        title="Toggle theme"
-        className="inline-flex h-11 w-11 min-h-11 min-w-11 touch-manipulation items-center justify-center rounded-full border border-[var(--border)] bg-[color-mix(in_srgb,var(--surface-raised)_72%,transparent)] text-[var(--foreground-muted)] backdrop-blur-md hover:text-[var(--foreground)] hover:border-[var(--border-strong)] transition-colors duration-200"
-      >
-        {mounted ? (
-          reduceMotion ? (
-            <ThemeIcon dark={isDark} />
-          ) : (
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.span
-                key={isDark ? "sun" : "moon"}
-                initial={{ y: 4, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                exit={{ y: -4, opacity: 0 }}
-                transition={{ duration: 0.22 }}
-                className="inline-flex"
-              >
-                <ThemeIcon dark={isDark} />
-              </motion.span>
-            </AnimatePresence>
-          )
-        ) : (
-          <ThemeIcon dark={false} />
-        )}
-      </button>
-    </div>
+    <button
+      ref={buttonRef}
+      type="button"
+      onClick={toggleTheme}
+      aria-label={mounted ? `Switch to ${isDark ? "light" : "dark"} theme` : "Toggle theme"}
+      title="Toggle theme"
+      className="md-icon-button"
+    >
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.span
+          key={mounted && isDark ? "sun" : "moon"}
+          initial={reduceMotion ? false : { rotate: -90, scale: 0.5, opacity: 0 }}
+          animate={{ rotate: 0, scale: 1, opacity: 1 }}
+          exit={reduceMotion ? undefined : { rotate: 90, scale: 0.5, opacity: 0 }}
+          transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
+          className="inline-flex"
+        >
+          <MaterialIcon name={mounted && isDark ? "light_mode" : "dark_mode"} size={22} />
+        </motion.span>
+      </AnimatePresence>
+    </button>
   );
 }

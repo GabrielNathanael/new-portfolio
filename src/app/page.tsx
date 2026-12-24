@@ -40,7 +40,7 @@ export default async function HomePage() {
   const projects = (projectsPool.length ? projectsPool : (featuredProjects.length ? featuredProjects : allProjects)).slice(0, 2);
 
   const certsPool = (latestCertificates.length ? latestCertificates : allCertificates).filter((c) => c.image);
-  const certificates = (certsPool.length ? certsPool : (latestCertificates.length ? latestCertificates : allCertificates)).slice(0, 2);
+  const certificates = (certsPool.length ? certsPool : (latestCertificates.length ? latestCertificates : allCertificates)).slice(0, 3);
 
   const experiences = (recentExperiences.length ? recentExperiences : allExperiences).slice(0, 2);
 
