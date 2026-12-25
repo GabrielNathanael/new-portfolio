@@ -257,9 +257,15 @@ export function AboutPageClient({ photo, resume, currentJobs }: Props) {
           </p>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:auto-rows-fr">
           {values.map((value, index) => (
-            <Reveal key={value.title} delay={Math.min(index * 0.04, 0.12)}>
+            <Reveal
+              key={value.title}
+              delay={Math.min(index * 0.04, 0.12)}
+              className={
+                ["lg:col-span-2 lg:row-span-2", "lg:col-span-2", "", ""][index] ?? ""
+              }
+            >
               <div className={`md-card relative h-full overflow-hidden rounded-[24px] p-5 sm:p-6 ${valueColors[index % valueColors.length]}`}>
                 <span className="md-label-large flex h-10 w-10 items-center justify-center rounded-full bg-[color-mix(in_srgb,#FFFFFF_70%,transparent)]">
                   {String(index + 1).padStart(2, "0")}

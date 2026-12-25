@@ -164,8 +164,12 @@ export function ExperiencePageClient({ experiences }: Props) {
                 <div className="md-timeline-item">
                   <p className="md-timeline-date">
                     {yearOf(exp.startDate) ?? "—"}
-                    <br />
-                    {exp.endDate ? yearOf(exp.endDate) : "Present"}
+                    {yearOf(exp.endDate) !== yearOf(exp.startDate) ? (
+                      <>
+                        <br />
+                        {exp.endDate ? yearOf(exp.endDate) : "Present"}
+                      </>
+                    ) : null}
                   </p>
                   <span className="md-timeline-dot" aria-hidden="true" />
                   <div className="md-timeline-body">

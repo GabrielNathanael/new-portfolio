@@ -6,6 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { PageFlowFooter } from "@/components/layout/PageFlowFooter";
 import { EASE_M3_DECELERATE, Reveal } from "@/components/motion/Reveal";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
+import { GlareCard } from "@/components/ui/GlareCard";
 import { HeroShapes } from "@/components/ui/HeroShapes";
 import type { Certificate } from "@/lib/contentful/types";
 
@@ -282,6 +283,7 @@ export function CertificatesPageClient({ certificates }: Props) {
               <div className="md-carousel relative" ref={carouselRef} onScroll={handleCarouselScroll}>
                 {proof.map((cert, index) => (
                   <div key={cert.id} className="md-carousel-item">
+                    <GlareCard className="h-full rounded-[24px]">
                     <article
                       className={`md-card md-card--elevated group flex h-full flex-col overflow-hidden rounded-[24px] ${cardTints[index % cardTints.length]}`}
                     >
@@ -315,6 +317,7 @@ export function CertificatesPageClient({ certificates }: Props) {
                         </button>
                       </div>
                     </article>
+                    </GlareCard>
                   </div>
                 ))}
               </div>

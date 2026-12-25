@@ -6,6 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { PageFlowFooter } from "@/components/layout/PageFlowFooter";
 import { EASE_M3_DECELERATE, Reveal } from "@/components/motion/Reveal";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
+import { GlareCard } from "@/components/ui/GlareCard";
 import { HeroShapes } from "@/components/ui/HeroShapes";
 import type { Project } from "@/lib/contentful/types";
 
@@ -236,27 +237,34 @@ export function ProjectPageClient({
           {safeHighlights.map((project, index) => {
             const reverse = index % 2 === 1;
             const tags = Array.isArray(project.tags) ? project.tags : [];
+            const media = (
+              <div className="md-media-zoom relative aspect-[16/10] overflow-hidden rounded-[28px] bg-[var(--md-sys-color-surface-container-high)]">
+                {project.image ? (
+                  <Image
+                    src={project.image}
+                    alt={project.title}
+                    fill
+                    priority={index === 0}
+                    className="object-cover"
+                    sizes="(max-width: 1024px) 100vw, 58vw"
+                  />
+                ) : null}
+                <span className="md-label-large absolute left-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] shadow-[var(--md-sys-elevation-level1)]">
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+              </div>
+            );
             return (
               <Reveal key={project.id} delay={Math.min(index * 0.05, 0.1)}>
                 <article className="group grid gap-6 py-8 sm:py-10 lg:grid-cols-12 lg:items-center">
                   <div
                     className={`lg:col-span-7 ${reverse ? "lg:order-2" : ""}`}
                   >
-                    <div className="md-media-zoom relative aspect-[16/10] overflow-hidden rounded-[28px] bg-[var(--md-sys-color-surface-container-high)]">
-                      {project.image ? (
-                        <Image
-                          src={project.image}
-                          alt={project.title}
-                          fill
-                          priority={index === 0}
-                          className="object-cover"
-                          sizes="(max-width: 1024px) 100vw, 58vw"
-                        />
-                      ) : null}
-                      <span className="md-label-large absolute left-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] shadow-[var(--md-sys-elevation-level1)]">
-                        {String(index + 1).padStart(2, "0")}
-                      </span>
-                    </div>
+                    {index === 0 ? (
+                      <GlareCard className="rounded-[28px]">{media}</GlareCard>
+                    ) : (
+                      media
+                    )}
                   </div>
 
                   <div className={`min-w-0 lg:col-span-5 ${reverse ? "lg:order-1" : ""}`}>

@@ -11,6 +11,8 @@ import {
 import type { Project, Experience, Certificate, Profile } from "@/lib/contentful/types";
 import { techStack, techCategories, categoryOrder } from "@/lib/data/techstack";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
+import Aurora from "@/components/ui/Aurora";
+import { Meteors } from "@/components/ui/Meteors";
 import { Reveal } from "@/components/motion/Reveal";
 
 type Totals = { projects: number; experiences: number; certificates: number };
@@ -56,6 +58,7 @@ function CountUp({ value }: { value: number }) {
 }
 
 export default function HomeExperience({ projects, experiences, certificates, profile, totals }: Props) {
+  const reduce = !!useReducedMotion();
   const current = experiences.find((e) => e.iscurrent) || experiences[0];
   const [lead, second] = projects;
 
@@ -88,6 +91,19 @@ export default function HomeExperience({ projects, experiences, certificates, pr
       {/* ============================== HERO ============================== */}
       <section className="pt-4 sm:pt-6" aria-label="Introduction">
         <div className="md-hero-canvas p-6 sm:p-10 lg:p-14">
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-[60%]" aria-hidden="true">
+            <Aurora
+              colorStops={["#0B57D0", "#FAD2CF", "#C4EED0"]}
+              amplitude={1}
+              blend={0.5}
+              speed={0.55}
+              height={0.5}
+              glow={0.5}
+              opacity={0.45}
+              lightMode
+              paused={reduce}
+            />
+          </div>
           {/* Expressive shape layers */}
           <div
             className="pointer-events-none absolute inset-0"
@@ -453,6 +469,7 @@ export default function HomeExperience({ projects, experiences, certificates, pr
       <section className="md-section pb-16" aria-label="Get in touch">
         <Reveal>
           <div className="relative overflow-hidden rounded-[32px] bg-[var(--md-sys-color-tertiary-container)] p-6 text-[var(--md-sys-color-on-tertiary-container)] sm:p-10 lg:p-14">
+            <Meteors number={24} angle={35} />
             <span
               className="md-shape md-shape--circle bg-[var(--md-ext-color-sun-container)]"
               style={{ width: 200, height: 200, right: -50, top: -60 }}
